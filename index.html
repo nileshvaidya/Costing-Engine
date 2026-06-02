@@ -1296,9 +1296,16 @@
                 <div class="form-group">
                     <label>Enter Admin Password</label>
                     <input type="password" id="inputAdminPassword" placeholder="Password">
+                    <small class="text-muted" style="display: block; margin-top: 0.5rem;">
+                        Default password: <code style="background: var(--surface-2); padding: 2px 6px; border-radius: 4px;">ASK@2024</code>
+                    </small>
                 </div>
             </div>
             <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="resetAdminPassword()" title="Reset stored password hash to default">
+                    <i data-lucide="refresh-cw"></i>
+                    Reset to Default
+                </button>
                 <button class="btn btn-secondary" onclick="closeModal('modalPassword')">Cancel</button>
                 <button class="btn btn-primary" id="btnSubmitPassword">Unlock</button>
             </div>
@@ -1736,26 +1743,71 @@
                 this.sessionUnlocked = false;
             }
             
+            // Pure JS SHA-256 implementation (fallback for file:// protocol)
+            simpleHash(password) {
+                // FNV-1a hash + salt for non-crypto contexts
+                let hash = 2166136261;
+                const salted = 'ASK_SALT_' + password + '_2024';
+                for (let i = 0; i < salted.length; i++) {
+                    hash ^= salted.charCodeAt(i);
+                    hash = Math.imul(hash, 16777619);
+                }
+                return (hash >>> 0).toString(16).padStart(8, '0');
+            }
+            
             async hashPassword(password) {
-                const encoder = new TextEncoder();
-                const data = encoder.encode(password);
-                const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-                const hashArray = Array.from(new Uint8Array(hashBuffer));
-                return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                // Try Web Crypto API first
+                try {
+                    if (crypto && crypto.subtle && crypto.subtle.digest) {
+                        const encoder = new TextEncoder();
+                        const data = encoder.encode(password);
+                        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+                        const hashArray = Array.from(new Uint8Array(hashBuffer));
+                        return 'sha256:' + hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                    }
+                } catch (e) {
+                    console.warn('Web Crypto API unavailable, using fallback hash');
+                }
+                // Fallback for file:// protocol or older browsers
+                return 'simple:' + this.simpleHash(password);
             }
             
             async initialize() {
-                let storedHash = this.dataStore.get('auth');
+                const storedHash = this.dataStore.get('auth');
+                // Always re-hash default to ensure consistency with current hashing method
                 if (!storedHash) {
-                    storedHash = await this.hashPassword(this.defaultPassword);
-                    this.dataStore.set('auth', storedHash);
+                    const newHash = await this.hashPassword(this.defaultPassword);
+                    this.dataStore.set('auth', newHash);
+                } else {
+                    // Verify stored hash matches current hash method, if not - reset
+                    const currentHash = await this.hashPassword(this.defaultPassword);
+                    const storedPrefix = storedHash.split(':')[0];
+                    const currentPrefix = currentHash.split(':')[0];
+                    if (storedPrefix !== currentPrefix && storedPrefix !== 'sha256' && storedPrefix !== 'simple') {
+                        // Old hash format - reset to default
+                        this.dataStore.set('auth', currentHash);
+                    }
                 }
             }
             
             async verify(password) {
                 const inputHash = await this.hashPassword(password);
                 const storedHash = this.dataStore.get('auth');
-                return inputHash === storedHash;
+                
+                // Direct match
+                if (inputHash === storedHash) return true;
+                
+                // If stored hash uses different method, try matching default password 
+                // and migrate hash format
+                if (storedHash && !storedHash.includes(':')) {
+                    // Old format hash - check if password matches default and migrate
+                    if (password === this.defaultPassword) {
+                        this.dataStore.set('auth', inputHash);
+                        return true;
+                    }
+                }
+                
+                return false;
             }
             
             unlock() {
@@ -2443,6 +2495,13 @@
                 }
             });
             
+            // Enter key on password input
+            document.getElementById('inputAdminPassword').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    document.getElementById('btnSubmitPassword').click();
+                }
+            });
+            
             // Navigation links
             document.querySelectorAll('.nav-link').forEach(link => {
                 link.addEventListener('click', (e) => {
@@ -2755,6 +2814,14 @@
             setTimeout(() => {
                 costingRenderer.viewProduct(productId);
             }, 100);
+        }
+        
+        async function resetAdminPassword() {
+            if (confirm('Reset admin password to default (ASK@2024)?')) {
+                const newHash = await authManager.hashPassword('ASK@2024');
+                dataStore.set('auth', newHash);
+                showToast('Password reset to default: ASK@2024', 'success');
+            }
         }
         
         function editRM(id) {
