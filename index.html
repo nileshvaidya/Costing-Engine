@@ -2582,18 +2582,22 @@
                 
                 tbody.innerHTML = materials.map(rm => `
                     <tr>
-                        <td>${rm.material}</td>
-                        <td>${rm.grade}</td>
-                        <td>${rm.unit}</td>
-                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(rm.rate))}</td>
-                        <td>${rm.supplier}</td>
+                        <td><input type="text" value="${rm.material}" onchange="updateRMField('${rm.id}', 'material', this.value)"></td>
+                        <td><input type="text" value="${rm.grade}" onchange="updateRMField('${rm.id}', 'grade', this.value)"></td>
                         <td>
-                            <button class="btn btn-secondary" onclick="editRM('${rm.id}')">
-                                <i data-lucide="edit-2"></i>
-                            </button>
-                            <button class="btn btn-danger" onclick="deleteRM('${rm.id}')">
-                                <i data-lucide="trash-2"></i>
-                            </button>
+                            <select onchange="updateRMField('${rm.id}', 'unit', this.value)">
+                                <option value="Kg" ${rm.unit === 'Kg' ? 'selected' : ''}>Kg</option>
+                                <option value="Sqm" ${rm.unit === 'Sqm' ? 'selected' : ''}>Sqm</option>
+                                <option value="Sqft" ${rm.unit === 'Sqft' ? 'selected' : ''}>Sqft</option>
+                                <option value="Rm" ${rm.unit === 'Rm' ? 'selected' : ''}>Rm</option>
+                                <option value="Nos" ${rm.unit === 'Nos' ? 'selected' : ''}>Nos</option>
+                                <option value="Roll" ${rm.unit === 'Roll' ? 'selected' : ''}>Roll</option>
+                            </select>
+                        </td>
+                        <td><input type="number" step="0.01" value="${rm.rate}" onchange="updateRMField('${rm.id}', 'rate', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                        <td><input type="text" value="${rm.supplier || ''}" onchange="updateRMField('${rm.id}', 'supplier', this.value)"></td>
+                        <td>
+                            <button class="btn-icon" onclick="deleteRM('${rm.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
                         </td>
                     </tr>
                 `).join('');
@@ -2607,19 +2611,27 @@
                 
                 tbody.innerHTML = processes.map(proc => `
                     <tr>
-                        <td>${proc.process}</td>
-                        <td>${proc.vendor}</td>
-                        <td>${this.getMethodLabel(proc.method)}</td>
-                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(proc.rate))}</td>
-                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(proc.minCharge))}</td>
-                        <td>${proc.active ? '✓' : '—'}</td>
+                        <td><input type="text" value="${proc.process}" onchange="updateProcessField('${proc.id}', 'process', this.value)"></td>
+                        <td><input type="text" value="${proc.vendor}" onchange="updateProcessField('${proc.id}', 'vendor', this.value)"></td>
                         <td>
-                            <button class="btn btn-secondary" onclick="editProcess('${proc.id}')">
-                                <i data-lucide="edit-2"></i>
-                            </button>
-                            <button class="btn btn-danger" onclick="deleteProcess('${proc.id}')">
-                                <i data-lucide="trash-2"></i>
-                            </button>
+                            <select onchange="updateProcessField('${proc.id}', 'method', this.value)">
+                                <option value="per-kg-input" ${proc.method === 'per-kg-input' ? 'selected' : ''}>Per Kg (Input)</option>
+                                <option value="per-kg-output" ${proc.method === 'per-kg-output' ? 'selected' : ''}>Per Kg (Output)</option>
+                                <option value="per-sqft" ${proc.method === 'per-sqft' ? 'selected' : ''}>Per Sq.ft</option>
+                                <option value="per-sqm" ${proc.method === 'per-sqm' ? 'selected' : ''}>Per Sq.m</option>
+                                <option value="per-rm" ${proc.method === 'per-rm' ? 'selected' : ''}>Per RM</option>
+                                <option value="per-piece" ${proc.method === 'per-piece' ? 'selected' : ''}>Per Piece</option>
+                                <option value="per-hour" ${proc.method === 'per-hour' ? 'selected' : ''}>Per Hour</option>
+                                <option value="lumpsum" ${proc.method === 'lumpsum' ? 'selected' : ''}>Lumpsum</option>
+                            </select>
+                        </td>
+                        <td><input type="number" step="0.01" value="${proc.rate}" onchange="updateProcessField('${proc.id}', 'rate', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                        <td><input type="number" step="0.01" value="${proc.minCharge}" onchange="updateProcessField('${proc.id}', 'minCharge', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                        <td>
+                            <input type="checkbox" ${proc.active ? 'checked' : ''} onchange="updateProcessField('${proc.id}', 'active', this.checked)" style="width: auto;">
+                        </td>
+                        <td>
+                            <button class="btn-icon" onclick="deleteProcess('${proc.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
                         </td>
                     </tr>
                 `).join('');
@@ -2637,19 +2649,14 @@
                     
                     return `
                         <tr>
-                            <td>${mold.name}</td>
-                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(mold.totalCost))}</td>
-                            <td class="text-right">${mold.lifeUnits.toLocaleString('en-IN')}</td>
+                            <td><input type="text" value="${mold.name}" onchange="updateMoldField('${mold.id}', 'name', this.value)"></td>
+                            <td><input type="number" step="0.01" value="${mold.totalCost}" onchange="updateMoldField('${mold.id}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                            <td><input type="number" step="1" value="${mold.lifeUnits}" onchange="updateMoldField('${mold.id}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
-                            <td class="text-right">${mold.unitsMade.toLocaleString('en-IN')}</td>
+                            <td><input type="number" step="1" value="${mold.unitsMade}" onchange="updateMoldField('${mold.id}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="text-right">${pctDone}%</td>
                             <td>
-                                <button class="btn btn-secondary" onclick="editMold('${mold.id}')">
-                                    <i data-lucide="edit-2"></i>
-                                </button>
-                                <button class="btn btn-danger" onclick="deleteMold('${mold.id}')">
-                                    <i data-lucide="trash-2"></i>
-                                </button>
+                                <button class="btn-icon" onclick="deleteMold('${mold.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
                             </td>
                         </tr>
                     `;
@@ -2668,19 +2675,14 @@
                     
                     return `
                         <tr>
-                            <td>${design.name}</td>
-                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(design.totalCost))}</td>
-                            <td class="text-right">${design.lifeUnits.toLocaleString('en-IN')}</td>
+                            <td><input type="text" value="${design.name}" onchange="updateDesignField('${design.id}', 'name', this.value)"></td>
+                            <td><input type="number" step="0.01" value="${design.totalCost}" onchange="updateDesignField('${design.id}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                            <td><input type="number" step="1" value="${design.lifeUnits}" onchange="updateDesignField('${design.id}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
-                            <td class="text-right">${design.unitsMade.toLocaleString('en-IN')}</td>
+                            <td><input type="number" step="1" value="${design.unitsMade}" onchange="updateDesignField('${design.id}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="text-right">${pctDone}%</td>
                             <td>
-                                <button class="btn btn-secondary" onclick="editDesign('${design.id}')">
-                                    <i data-lucide="edit-2"></i>
-                                </button>
-                                <button class="btn btn-danger" onclick="deleteDesign('${design.id}')">
-                                    <i data-lucide="trash-2"></i>
-                                </button>
+                                <button class="btn-icon" onclick="deleteDesign('${design.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
                             </td>
                         </tr>
                     `;
@@ -3978,6 +3980,55 @@
         function editRM(id) {
             // TODO: Implement edit functionality
             showToast('Edit functionality coming soon!', 'info');
+        }
+        
+        function updateRMField(id, field, value) {
+            const materials = dataStore.get('masterRM') || [];
+            const rm = materials.find(m => m.id === id);
+            if (rm) {
+                rm[field] = value;
+                dataStore.set('masterRM', materials);
+                // Log audit
+                const log = dataStore.get('rateLog') || [];
+                log.push({ date: new Date().toISOString(), item: rm.material, field, value });
+                dataStore.set('rateLog', log);
+                showToast(`${rm.material} updated`, 'success');
+            }
+        }
+        
+        function updateProcessField(id, field, value) {
+            const processes = dataStore.get('masterProcess') || [];
+            const proc = processes.find(p => p.id === id);
+            if (proc) {
+                proc[field] = value;
+                dataStore.set('masterProcess', processes);
+                const log = dataStore.get('rateLog') || [];
+                log.push({ date: new Date().toISOString(), item: `${proc.process} - ${proc.vendor}`, field, value });
+                dataStore.set('rateLog', log);
+                showToast(`${proc.process} updated`, 'success');
+            }
+        }
+        
+        function updateMoldField(id, field, value) {
+            const molds = dataStore.get('masterMolds') || [];
+            const mold = molds.find(m => m.id === id);
+            if (mold) {
+                mold[field] = value;
+                dataStore.set('masterMolds', molds);
+                rateCardRenderer.renderMoldTab();
+                showToast(`${mold.name} updated`, 'success');
+            }
+        }
+        
+        function updateDesignField(id, field, value) {
+            const designs = dataStore.get('masterDesign') || [];
+            const design = designs.find(d => d.id === id);
+            if (design) {
+                design[field] = value;
+                dataStore.set('masterDesign', designs);
+                rateCardRenderer.renderDesignTab();
+                showToast(`${design.name} updated`, 'success');
+            }
         }
         
         function deleteRM(id) {
