@@ -1042,8 +1042,8 @@
                     <div class="stat-label">Open Challans</div>
                     <div class="stat-value" id="statOpenChallans">0</div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-label">Avg Margin</div>
+                <div class="stat-card" style="cursor: pointer;" onclick="navigateToOverheadSettings()" title="Click to edit profit margin">
+                    <div class="stat-label">Profit Margin <span style="font-size: 0.7rem; opacity: 0.7;">(click to edit)</span></div>
                     <div class="stat-value" id="statAvgMargin">0%</div>
                 </div>
             </div>
@@ -1805,12 +1805,13 @@
     <div class="modal-overlay" id="modalProduct">
         <div class="modal">
             <div class="modal-header">
-                <h3 class="modal-title">Add Product</h3>
+                <h3 class="modal-title" id="modalProductTitle">Add Product</h3>
                 <button class="modal-close" onclick="closeModal('modalProduct')">
                     <i data-lucide="x"></i>
                 </button>
             </div>
             <div class="modal-body">
+                <input type="hidden" id="inputProductId">
                 <div class="form-group">
                     <label>Product Name</label>
                     <input type="text" id="inputProductName">
@@ -1837,9 +1838,16 @@
                 <div class="form-group">
                     <label>Target Selling Price (₹)</label>
                     <input type="number" id="inputProductTarget" step="0.01">
+                    <small class="text-muted" style="display: block; margin-top: 0.25rem;">
+                        💡 Your goal/benchmark selling price. Used to calculate variance vs actual cost.
+                    </small>
                 </div>
             </div>
             <div class="modal-footer">
+                <button class="btn btn-danger" id="btnDeleteProduct" style="margin-right: auto; display: none;">
+                    <i data-lucide="trash-2"></i>
+                    Delete
+                </button>
                 <button class="btn btn-secondary" onclick="closeModal('modalProduct')">Cancel</button>
                 <button class="btn btn-primary" id="btnSaveProduct">Save Product</button>
             </div>
@@ -2513,11 +2521,43 @@
                 const products = this.dataStore.get('products') || [];
                 const challans = this.dataStore.get('challans') || [];
                 const openChallans = challans.filter(c => c.status !== 'Received').length;
+                const overheadSettings = this.dataStore.get('masterOverhead') || {};
                 
                 document.getElementById('statTotalProducts').textContent = products.length;
                 document.getElementById('statOpenChallans').textContent = openChallans;
                 document.getElementById('statLastRevision').textContent = new Date().toLocaleDateString('en-IN');
-                document.getElementById('statAvgMargin').textContent = '20.0%'; // Simplified
+                
+                // Show current profit margin from rate card
+                const profitMargin = overheadSettings.profitMargin || 20;
+                document.getElementById('statAvgMargin').textContent = profitMargin + '%';
+            }
+            
+            // Calculate Stage 6 (Selling Price) for a product based on its BoM
+            computeStage6(productId) {
+                const boms = this.dataStore.get('boms') || {};
+                const bom = boms[productId];
+                
+                if (!bom || !bom.stage1Cost || bom.stage1Cost === 0) {
+                    return null; // No BoM saved yet
+                }
+                
+                const overheadSettings = this.dataStore.get('masterOverhead') || {};
+                const stage1 = bom.stage1Cost;
+                const moldCost = this.calculator.toPaise(100); // Placeholder until full implementation
+                const stage2 = stage1 + moldCost;
+                const designCost = this.calculator.toPaise(150);
+                const stage3 = stage2 + designCost;
+                const transportCost = Math.round(stage3 * (overheadSettings.transportValue || 3) / 100);
+                const stage4 = stage3 + transportCost;
+                const factoryOH = Math.round(stage4 * (overheadSettings.factoryOH || 12) / 100);
+                const adminOH = Math.round(stage4 * (overheadSettings.adminOH || 8) / 100);
+                const rdOH = Math.round(stage4 * (overheadSettings.rdOH || 2) / 100);
+                const qualityBuf = Math.round(stage4 * (overheadSettings.qualityBuf || 2) / 100);
+                const stage5 = stage4 + factoryOH + adminOH + rdOH + qualityBuf;
+                const profitMargin = Math.round(stage5 * (overheadSettings.profitMargin || 20) / 100);
+                const stage6 = stage5 + profitMargin;
+                
+                return { stage1, stage5, stage6, profitMargin };
             }
             
             renderProductGrid() {
@@ -2530,29 +2570,59 @@
                 }
                 
                 grid.innerHTML = products.map(product => {
-                    const price = this.calculator.formatINR(product.targetPrice);
                     const flowBadge = `badge-flow-${product.flow.toLowerCase()}`;
-                    const marginClass = 'margin-high'; // Simplified
+                    const computed = this.computeStage6(product.id);
+                    
+                    let priceDisplay, marginDisplay, marginClass, varianceDisplay;
+                    
+                    if (computed) {
+                        // Real cost from BoM
+                        priceDisplay = this.calculator.formatINR(computed.stage6);
+                        const marginPct = ((computed.stage6 - computed.stage1) / computed.stage6 * 100);
+                        marginDisplay = `Margin: ${marginPct.toFixed(1)}%`;
+                        marginClass = marginPct >= 25 ? 'margin-high' : marginPct >= 15 ? 'margin-medium' : 'margin-low';
+                        
+                        // Variance vs target
+                        const variance = computed.stage6 - product.targetPrice;
+                        const variancePct = ((variance / product.targetPrice) * 100).toFixed(1);
+                        const varianceColor = Math.abs(variancePct) <= 5 ? 'var(--success)' : variance > 0 ? 'var(--danger)' : 'var(--warning)';
+                        const varianceSign = variance > 0 ? '+' : '';
+                        varianceDisplay = `<span style="color: ${varianceColor}; font-size: 0.75rem;">${varianceSign}${variancePct}% vs target</span>`;
+                    } else {
+                        // No BoM - show target with hint
+                        priceDisplay = this.calculator.formatINR(product.targetPrice);
+                        marginDisplay = 'No BoM';
+                        marginClass = 'margin-medium';
+                        varianceDisplay = `<span class="text-warning" style="font-size: 0.75rem;">Target Price</span>`;
+                    }
                     
                     return `
                         <div class="product-card" onclick="viewProductCosting('${product.id}')">
                             <div class="product-header">
-                                <div>
+                                <div style="flex: 1;">
                                     <div class="product-name">${product.name}</div>
                                     <div class="mt-1">
                                         <span class="badge ${flowBadge}">Flow ${product.flow}</span>
                                         <span class="badge" style="background: rgba(100, 116, 139, 0.2); color: var(--text-muted);">${product.category}</span>
                                     </div>
                                 </div>
+                                <button class="btn-icon" onclick="event.stopPropagation(); editProduct('${product.id}')" title="Edit product">
+                                    <i data-lucide="edit-3" style="color: var(--accent-blue);"></i>
+                                </button>
                             </div>
-                            <div class="product-price">${price}</div>
-                            <div class="flex items-center justify-between mt-1">
-                                <span class="margin-indicator ${marginClass}">Margin: 20%</span>
+                            <div class="product-price">${priceDisplay}</div>
+                            <div class="text-muted" style="font-size: 0.75rem; margin-top: -0.5rem;">
+                                Target: ${this.calculator.formatINR(product.targetPrice)} · ${varianceDisplay}
+                            </div>
+                            <div class="flex items-center justify-between mt-2">
+                                <span class="margin-indicator ${marginClass}">${marginDisplay}</span>
                                 <span class="text-muted" style="font-size: 0.75rem;">v1.0</span>
                             </div>
                         </div>
                     `;
                 }).join('');
+                
+                lucide.createIcons();
             }
         }
         
@@ -3553,7 +3623,10 @@
                 boms[this.currentProductId] = this.currentBom;
                 this.dataStore.set('boms', boms);
                 
-                showToast('BoM saved successfully!', 'success');
+                // Refresh dashboard so product costs reflect saved BoM
+                dashboardRenderer.render();
+                
+                showToast('BoM saved successfully! Dashboard prices updated.', 'success');
             }
         }
         
@@ -3696,12 +3769,21 @@
             // Add Product button
             document.getElementById('btnAddProduct').addEventListener('click', () => {
                 if (authManager.isUnlocked()) {
+                    // Reset modal to "Add" mode
+                    document.getElementById('modalProductTitle').textContent = 'Add Product';
+                    document.getElementById('inputProductId').value = '';
+                    document.getElementById('inputProductName').value = '';
+                    document.getElementById('inputProductCategory').value = 'Reflector';
+                    document.getElementById('inputProductFlow').value = 'A';
+                    document.getElementById('inputProductTarget').value = '';
+                    document.getElementById('btnDeleteProduct').style.display = 'none';
                     openModal('modalProduct');
                 }
             });
             
-            // Save Product button
+            // Save Product button (handles both Add and Edit)
             document.getElementById('btnSaveProduct').addEventListener('click', () => {
+                const productId = document.getElementById('inputProductId').value;
                 const name = document.getElementById('inputProductName').value;
                 const category = document.getElementById('inputProductCategory').value;
                 const flow = document.getElementById('inputProductFlow').value;
@@ -3713,28 +3795,62 @@
                 }
                 
                 const products = dataStore.get('products') || [];
-                const newProduct = {
-                    id: 'prod' + Date.now(),
-                    code: `ASK-PROD-${String(products.length + 1).padStart(3, '0')}`,
-                    name,
-                    category,
-                    flow,
-                    targetPrice: calculator.toPaise(target),
-                    status: 'Active',
-                    createdDate: new Date().toISOString()
-                };
                 
-                products.push(newProduct);
-                dataStore.set('products', products);
+                if (productId) {
+                    // Edit existing product
+                    const product = products.find(p => p.id === productId);
+                    if (product) {
+                        product.name = name;
+                        product.category = category;
+                        product.flow = flow;
+                        product.targetPrice = calculator.toPaise(target);
+                        dataStore.set('products', products);
+                        showToast('Product updated successfully!', 'success');
+                    }
+                } else {
+                    // Add new product
+                    const newProduct = {
+                        id: 'prod' + Date.now(),
+                        code: `ASK-PROD-${String(products.length + 1).padStart(3, '0')}`,
+                        name,
+                        category,
+                        flow,
+                        targetPrice: calculator.toPaise(target),
+                        status: 'Active',
+                        createdDate: new Date().toISOString()
+                    };
+                    products.push(newProduct);
+                    dataStore.set('products', products);
+                    showToast('Product added successfully!', 'success');
+                }
                 
                 closeModal('modalProduct');
                 dashboardRenderer.render();
                 costingRenderer.renderProductSelector();
-                showToast('Product added successfully!', 'success');
+                bomRenderer.renderProductSelector();
+            });
+            
+            // Delete Product button
+            document.getElementById('btnDeleteProduct').addEventListener('click', () => {
+                const productId = document.getElementById('inputProductId').value;
+                if (!productId) return;
                 
-                // Clear form
-                document.getElementById('inputProductName').value = '';
-                document.getElementById('inputProductTarget').value = '';
+                if (confirm('Delete this product? This will also remove its BoM and costing data.')) {
+                    let products = dataStore.get('products') || [];
+                    products = products.filter(p => p.id !== productId);
+                    dataStore.set('products', products);
+                    
+                    // Cleanup BoM and costings
+                    const boms = dataStore.get('boms') || {};
+                    delete boms[productId];
+                    dataStore.set('boms', boms);
+                    
+                    closeModal('modalProduct');
+                    dashboardRenderer.render();
+                    costingRenderer.renderProductSelector();
+                    bomRenderer.renderProductSelector();
+                    showToast('Product deleted', 'success');
+                }
             });
             
             // Add RM button
@@ -3919,6 +4035,9 @@
                 };
                 dataStore.set('settings', settings);
                 
+                // Refresh dashboard so margin & product costs reflect new settings
+                dashboardRenderer.render();
+                
                 showToast('Rate card saved successfully!', 'success');
             });
             
@@ -3959,6 +4078,46 @@
             setTimeout(() => {
                 costingRenderer.viewProduct(productId);
             }, 100);
+        }
+        
+        function navigateToOverheadSettings() {
+            if (!authManager.isUnlocked()) {
+                showToast('Please unlock admin mode to edit profit margin', 'warning');
+                return;
+            }
+            switchModule('rates');
+            rateCardRenderer.renderAllTabs();
+            // Switch to overhead tab
+            setTimeout(() => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelector('.tab-btn[data-tab="tabOverhead"]').classList.add('active');
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                document.getElementById('tabOverhead').classList.add('active');
+                showToast('Edit profit margin and click "Save Rate Card" when done', 'info');
+            }, 100);
+        }
+        
+        function editProduct(productId) {
+            if (!authManager.isUnlocked()) {
+                showToast('Please unlock admin mode to edit products', 'warning');
+                return;
+            }
+            
+            const products = dataStore.get('products') || [];
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+            
+            // Populate modal with product data
+            document.getElementById('modalProductTitle').textContent = 'Edit Product';
+            document.getElementById('inputProductId').value = product.id;
+            document.getElementById('inputProductName').value = product.name;
+            document.getElementById('inputProductCategory').value = product.category;
+            document.getElementById('inputProductFlow').value = product.flow;
+            document.getElementById('inputProductTarget').value = calculator.toRupees(product.targetPrice);
+            document.getElementById('btnDeleteProduct').style.display = 'inline-flex';
+            
+            openModal('modalProduct');
+            lucide.createIcons();
         }
         
         function addBomRow(type) {
