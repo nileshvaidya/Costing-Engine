@@ -1,0 +1,2829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CostWise Pro - VSAT Manufacturing Cost Estimation</title>
+    
+    <!-- CDN Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ============================================
+           PART 1: CSS VARIABLES & RESET
+           ============================================ */
+        :root {
+            /* Theme Colors */
+            --bg-primary: #0a0d14;
+            --surface: #111827;
+            --surface-2: #1a2235;
+            --border: #1e2d45;
+            --accent-blue: #2563eb;
+            --accent-gold: #f59e0b;
+            --accent-teal: #0d9488;
+            --danger: #dc2626;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --text-primary: #f1f5f9;
+            --text-muted: #64748b;
+            
+            /* Typography */
+            --font-header: 'DM Serif Display', serif;
+            --font-ui: 'IBM Plex Sans', sans-serif;
+            --font-mono: 'IBM Plex Mono', monospace;
+            
+            /* Spacing */
+            --spacing-xs: 0.25rem;
+            --spacing-sm: 0.5rem;
+            --spacing-md: 1rem;
+            --spacing-lg: 1.5rem;
+            --spacing-xl: 2rem;
+            
+            /* Border Radius */
+            --radius-sm: 0.25rem;
+            --radius-md: 0.5rem;
+            --radius-lg: 0.75rem;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: var(--font-ui);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+            position: relative;
+        }
+        
+        /* Dot grid background pattern */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(circle, rgba(37, 99, 235, 0.1) 1px, transparent 1px);
+            background-size: 24px 24px;
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        body.admin-mode {
+            border: 2px solid var(--accent-gold);
+        }
+        
+        /* ============================================
+           PART 2: NAVIGATION BAR
+           ============================================ */
+        .navbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: var(--spacing-md) var(--spacing-xl);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(12px);
+        }
+        
+        .navbar-left {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-lg);
+        }
+        
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            font-family: var(--font-header);
+            font-size: 1.5rem;
+            color: var(--accent-blue);
+        }
+        
+        .navbar-nav {
+            display: flex;
+            gap: var(--spacing-sm);
+            list-style: none;
+        }
+        
+        .nav-link {
+            padding: var(--spacing-sm) var(--spacing-md);
+            color: var(--text-muted);
+            text-decoration: none;
+            border-radius: var(--radius-md);
+            transition: all 200ms ease;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-xs);
+        }
+        
+        .nav-link:hover {
+            background: var(--surface-2);
+            color: var(--text-primary);
+        }
+        
+        .nav-link.active {
+            background: var(--accent-blue);
+            color: white;
+        }
+        
+        .nav-link.locked {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        
+        .navbar-right {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-md);
+        }
+        
+        .admin-badge {
+            padding: var(--spacing-xs) var(--spacing-sm);
+            background: var(--accent-gold);
+            color: var(--bg-primary);
+            border-radius: var(--radius-sm);
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: none;
+        }
+        
+        body.admin-mode .admin-badge {
+            display: block;
+        }
+        
+        .lock-btn {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: var(--spacing-sm) var(--spacing-md);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 200ms ease;
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-xs);
+        }
+        
+        .lock-btn:hover {
+            background: var(--surface);
+            border-color: var(--accent-blue);
+        }
+        
+        /* ============================================
+           PART 3: BUTTONS & FORM CONTROLS
+           ============================================ */
+        .btn {
+            padding: var(--spacing-sm) var(--spacing-md);
+            border: none;
+            border-radius: var(--radius-md);
+            font-family: var(--font-ui);
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 200ms ease;
+            display: inline-flex;
+            align-items: center;
+            gap: var(--spacing-xs);
+            text-decoration: none;
+        }
+        
+        .btn-primary {
+            background: var(--accent-blue);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #1d4ed8;
+            box-shadow: 0 0 20px rgba(37, 99, 235, 0.4);
+        }
+        
+        .btn-secondary {
+            background: var(--surface-2);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--surface);
+            border-color: var(--accent-blue);
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #b91c1c;
+        }
+        
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #059669;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: var(--spacing-sm) var(--spacing-md);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-family: var(--font-ui);
+            font-size: 0.875rem;
+            transition: all 200ms ease;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        
+        input:disabled, select:disabled, textarea:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: var(--spacing-xs);
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        
+        .form-group {
+            margin-bottom: var(--spacing-md);
+        }
+        
+        /* ============================================
+           PART 4: CARDS & CONTAINERS
+           ============================================ */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: var(--spacing-xl);
+            position: relative;
+            z-index: 1;
+        }
+        
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-lg);
+            transition: all 200ms ease;
+        }
+        
+        .card:hover {
+            box-shadow: 0 0 30px rgba(37, 99, 235, 0.15);
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing-lg);
+        }
+        
+        .card-title {
+            font-family: var(--font-header);
+            font-size: 1.5rem;
+            color: var(--text-primary);
+        }
+        
+        /* ============================================
+           PART 5: TABLES
+           ============================================ */
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: var(--radius-lg);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+        
+        th {
+            background: var(--surface-2);
+            padding: var(--spacing-sm) var(--spacing-md);
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        td {
+            padding: var(--spacing-sm) var(--spacing-md);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        tr:hover {
+            background: var(--surface-2);
+        }
+        
+        .amount-cell {
+            text-align: right;
+            font-family: var(--font-mono);
+            color: var(--accent-teal);
+        }
+        
+        /* ============================================
+           PART 6: MODALS & OVERLAYS
+           ============================================ */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        
+        .modal-header {
+            padding: var(--spacing-lg);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-title {
+            font-family: var(--font-header);
+            font-size: 1.25rem;
+        }
+        
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: var(--spacing-xs);
+            display: flex;
+            align-items: center;
+        }
+        
+        .modal-body {
+            padding: var(--spacing-lg);
+        }
+        
+        .modal-footer {
+            padding: var(--spacing-lg);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: var(--spacing-sm);
+        }
+        
+        /* ============================================
+           PART 7: TOASTS
+           ============================================ */
+        .toast-container {
+            position: fixed;
+            top: 80px;
+            right: var(--spacing-xl);
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-sm);
+        }
+        
+        .toast {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent-blue);
+            border-radius: var(--radius-md);
+            padding: var(--spacing-md);
+            min-width: 300px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            animation: slideIn 300ms ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .toast.success {
+            border-left-color: var(--success);
+        }
+        
+        .toast.error {
+            border-left-color: var(--danger);
+        }
+        
+        .toast.warning {
+            border-left-color: var(--warning);
+        }
+        
+        /* ============================================
+           PART 8: MODULE SECTIONS
+           ============================================ */
+        .module {
+            display: none;
+        }
+        
+        .module.active {
+            display: block;
+        }
+        
+        /* ============================================
+           PART 9: DASHBOARD SPECIFIC
+           ============================================ */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: var(--spacing-lg);
+            margin-bottom: var(--spacing-xl);
+        }
+        
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-lg);
+            transition: all 200ms ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(37, 99, 235, 0.2);
+        }
+        
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            margin-bottom: var(--spacing-xs);
+        }
+        
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--accent-blue);
+        }
+        
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: var(--spacing-lg);
+            margin-top: var(--spacing-xl);
+        }
+        
+        .product-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-lg);
+            cursor: pointer;
+            transition: all 200ms ease;
+        }
+        
+        .product-card:hover {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 30px rgba(37, 99, 235, 0.2);
+        }
+        
+        .product-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: var(--spacing-md);
+        }
+        
+        .product-name {
+            font-family: var(--font-header);
+            font-size: 1.125rem;
+            color: var(--text-primary);
+        }
+        
+        .product-price {
+            font-family: var(--font-mono);
+            font-size: 1.5rem;
+            color: var(--accent-teal);
+            margin: var(--spacing-sm) 0;
+        }
+        
+        .badge {
+            padding: var(--spacing-xs) var(--spacing-sm);
+            border-radius: var(--radius-sm);
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .badge-flow-a { background: rgba(37, 99, 235, 0.2); color: var(--accent-blue); }
+        .badge-flow-b { background: rgba(245, 158, 11, 0.2); color: var(--accent-gold); }
+        .badge-flow-c { background: rgba(13, 148, 136, 0.2); color: var(--accent-teal); }
+        .badge-flow-d { background: rgba(220, 38, 38, 0.2); color: var(--danger); }
+        
+        .margin-indicator {
+            padding: var(--spacing-xs) var(--spacing-sm);
+            border-radius: var(--radius-sm);
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .margin-high { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .margin-medium { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .margin-low { background: rgba(220, 38, 38, 0.2); color: var(--danger); }
+        
+        /* ============================================
+           PART 10: STAGE SELECTOR
+           ============================================ */
+        .stage-selector {
+            display: flex;
+            gap: var(--spacing-sm);
+            margin-bottom: var(--spacing-xl);
+            flex-wrap: wrap;
+        }
+        
+        .stage-btn {
+            flex: 1;
+            min-width: 120px;
+            padding: var(--spacing-md);
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 200ms ease;
+            text-align: center;
+        }
+        
+        .stage-btn:hover {
+            border-color: var(--accent-blue);
+        }
+        
+        .stage-btn.active {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+            color: white;
+        }
+        
+        .stage-number {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        
+        .stage-btn.active .stage-number {
+            color: rgba(255, 255, 255, 0.8);
+        }
+        
+        .stage-name {
+            font-weight: 600;
+            margin-top: var(--spacing-xs);
+        }
+        
+        /* ============================================
+           PART 11: VENDOR CHAIN (FLOW B)
+           ============================================ */
+        .vendor-chain {
+            margin: var(--spacing-xl) 0;
+        }
+        
+        .vendor-stage-block {
+            background: var(--surface-2);
+            border: 2px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+            position: relative;
+        }
+        
+        .vendor-stage-header {
+            font-family: var(--font-header);
+            font-size: 1.25rem;
+            color: var(--accent-gold);
+            margin-bottom: var(--spacing-md);
+        }
+        
+        .weight-info {
+            display: flex;
+            gap: var(--spacing-lg);
+            margin-bottom: var(--spacing-md);
+            font-size: 0.875rem;
+        }
+        
+        .weight-item {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .weight-label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+        
+        .weight-value {
+            font-family: var(--font-mono);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .stage-connector {
+            text-align: center;
+            color: var(--accent-blue);
+            margin: var(--spacing-md) 0;
+            font-weight: 600;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background: var(--surface);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: var(--spacing-sm);
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-teal));
+            transition: width 500ms ease;
+        }
+        
+        /* ============================================
+           PART 12: UTILITY CLASSES
+           ============================================ */
+        .hidden { display: none !important; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .text-muted { color: var(--text-muted); }
+        .text-success { color: var(--success); }
+        .text-danger { color: var(--danger); }
+        .text-warning { color: var(--warning); }
+        .mt-1 { margin-top: var(--spacing-sm); }
+        .mt-2 { margin-top: var(--spacing-md); }
+        .mb-1 { margin-bottom: var(--spacing-sm); }
+        .mb-2 { margin-bottom: var(--spacing-md); }
+        .flex { display: flex; }
+        .flex-wrap { flex-wrap: wrap; }
+        .gap-1 { gap: var(--spacing-sm); }
+        .gap-2 { gap: var(--spacing-md); }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        
+        /* ============================================
+           PART 13: PRINT STYLES
+           ============================================ */
+        @media print {
+            body {
+                background: white;
+                color: black;
+            }
+            
+            body::before {
+                display: none;
+            }
+            
+            .navbar, .btn, .nav-link, .modal-overlay {
+                display: none !important;
+            }
+            
+            .card {
+                border: 1px solid #ccc;
+                page-break-inside: avoid;
+            }
+            
+            table {
+                page-break-inside: auto;
+            }
+            
+            tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            
+            .print-header {
+                display: block !important;
+                text-align: center;
+                margin-bottom: 2rem;
+                padding-bottom: 1rem;
+                border-bottom: 2px solid #333;
+            }
+            
+            .print-footer {
+                display: block !important;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                text-align: center;
+                font-size: 0.75rem;
+                padding: 1rem;
+                border-top: 1px solid #ccc;
+            }
+        }
+        
+        .print-header, .print-footer {
+            display: none;
+        }
+        
+        /* ============================================
+           PART 14: TABS
+           ============================================ */
+        .tabs {
+            display: flex;
+            gap: var(--spacing-sm);
+            border-bottom: 1px solid var(--border);
+            margin-bottom: var(--spacing-lg);
+        }
+        
+        .tab-btn {
+            padding: var(--spacing-sm) var(--spacing-md);
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 200ms ease;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .tab-btn:hover {
+            color: var(--text-primary);
+        }
+        
+        .tab-btn.active {
+            color: var(--accent-blue);
+            border-bottom-color: var(--accent-blue);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* ============================================
+           PART 15: FILTER & SEARCH
+           ============================================ */
+        .filter-bar {
+            display: flex;
+            gap: var(--spacing-md);
+            margin-bottom: var(--spacing-lg);
+            flex-wrap: wrap;
+        }
+        
+        .search-input {
+            flex: 1;
+            min-width: 250px;
+        }
+        
+        .filter-select {
+            min-width: 150px;
+        }
+        
+        /* ============================================
+           PART 16: RESPONSIVE
+           ============================================ */
+        @media (max-width: 768px) {
+            .navbar {
+                flex-direction: column;
+                gap: var(--spacing-md);
+            }
+            
+            .navbar-nav {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            .stats-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .product-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stage-selector {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+    
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="navbar-left">
+            <div class="navbar-brand">
+                <i data-lucide="zap"></i>
+                <span>CostWise Pro</span>
+            </div>
+            <ul class="navbar-nav">
+                <li><a class="nav-link active" data-module="dashboard"><i data-lucide="layout-dashboard"></i> Dashboard</a></li>
+                <li><a class="nav-link" data-module="costing"><i data-lucide="calculator"></i> Costing</a></li>
+                <li><a class="nav-link locked" data-module="bom"><i data-lucide="package"></i> BoM Builder</a></li>
+                <li><a class="nav-link locked" data-module="rates"><i data-lucide="database"></i> Rate Card</a></li>
+                <li><a class="nav-link locked" data-module="challans"><i data-lucide="file-text"></i> Challans</a></li>
+                <li><a class="nav-link locked" data-module="history"><i data-lucide="history"></i> History</a></li>
+            </ul>
+        </div>
+        <div class="navbar-right">
+            <span class="admin-badge">🔓 ADMIN MODE</span>
+            <button class="lock-btn" id="lockBtn">
+                <i data-lucide="lock"></i>
+                <span>Unlock Admin</span>
+            </button>
+            <span style="color: var(--text-muted); font-size: 0.875rem;">ASK Info-Solutions LLP</span>
+        </div>
+    </nav>
+    
+    <!-- Main Container -->
+    <div class="container">
+        <!-- MODULE 1: DASHBOARD -->
+        <div class="module active" id="moduleDashboard">
+            <div class="stats-row" id="statsRow">
+                <div class="stat-card">
+                    <div class="stat-label">Total Products</div>
+                    <div class="stat-value" id="statTotalProducts">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Last Rate Revision</div>
+                    <div class="stat-value" id="statLastRevision" style="font-size: 1rem;">—</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Open Challans</div>
+                    <div class="stat-value" id="statOpenChallans">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Avg Margin</div>
+                    <div class="stat-value" id="statAvgMargin">0%</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Product Catalog</h2>
+                    <button class="btn btn-primary" id="btnAddProduct" disabled>
+                        <i data-lucide="plus"></i>
+                        Add Product
+                    </button>
+                </div>
+                
+                <div class="filter-bar">
+                    <input type="text" class="search-input" id="searchProducts" placeholder="Search products...">
+                    <select class="filter-select" id="filterCategory">
+                        <option value="">All Categories</option>
+                        <option value="Reflector">Reflector</option>
+                        <option value="Feed Assembly">Feed Assembly</option>
+                        <option value="Sub-component">Sub-component</option>
+                        <option value="NPM Assembly">NPM Assembly</option>
+                        <option value="Complete VSAT System">Complete VSAT System</option>
+                    </select>
+                    <select class="filter-select" id="filterFlow">
+                        <option value="">All Flows</option>
+                        <option value="A">Flow A</option>
+                        <option value="B">Flow B</option>
+                        <option value="C">Flow C</option>
+                        <option value="D">Flow D</option>
+                    </select>
+                </div>
+                
+                <div class="product-grid" id="productGrid">
+                    <!-- Products will be rendered here -->
+                </div>
+            </div>
+            
+            <div class="card mt-2">
+                <div class="card-header">
+                    <h2 class="card-title">Recent Activity</h2>
+                </div>
+                <div id="activityFeed">
+                    <p class="text-muted">No recent activity</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- MODULE 2: COSTING VIEWER -->
+        <div class="module" id="moduleCosting">
+            <div class="card mb-2">
+                <div class="card-header">
+                    <h2 class="card-title">Select Product</h2>
+                </div>
+                <select id="costingProductSelect" class="form-control">
+                    <option value="">Choose a product...</option>
+                </select>
+            </div>
+            
+            <div id="costingContent" class="hidden">
+                <div class="card mb-2">
+                    <div class="stage-selector" id="stageSelector">
+                        <div class="stage-btn active" data-stage="1">
+                            <div class="stage-number">Stage 1</div>
+                            <div class="stage-name">Base Mfg Cost</div>
+                        </div>
+                        <div class="stage-btn" data-stage="2">
+                            <div class="stage-number">Stage 2</div>
+                            <div class="stage-name">+ Mold Amort.</div>
+                        </div>
+                        <div class="stage-btn" data-stage="3">
+                            <div class="stage-number">Stage 3</div>
+                            <div class="stage-name">+ Design Cost</div>
+                        </div>
+                        <div class="stage-btn" data-stage="4">
+                            <div class="stage-number">Stage 4</div>
+                            <div class="stage-name">+ Transport</div>
+                        </div>
+                        <div class="stage-btn" data-stage="5">
+                            <div class="stage-number">Stage 5</div>
+                            <div class="stage-name">+ Overheads</div>
+                        </div>
+                        <div class="stage-btn" data-stage="6">
+                            <div class="stage-number">Stage 6</div>
+                            <div class="stage-name">Selling Price</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card mb-2">
+                    <div class="card-header">
+                        <h2 class="card-title" id="costingProductName">Product Costing</h2>
+                        <div class="flex gap-1">
+                            <button class="btn btn-secondary" id="btnPrintCosting">
+                                <i data-lucide="printer"></i>
+                                Print
+                            </button>
+                            <button class="btn btn-secondary" id="btnExportCSV">
+                                <i data-lucide="download"></i>
+                                Export CSV
+                            </button>
+                            <button class="btn btn-secondary" id="btnViewHistory">
+                                <i data-lucide="clock"></i>
+                                History
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="costingTableContainer">
+                        <!-- Costing table will be rendered here -->
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Cost Analysis Charts</h2>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: var(--spacing-lg);">
+                        <div>
+                            <canvas id="chartWaterfall"></canvas>
+                        </div>
+                        <div>
+                            <canvas id="chartDonut"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- MODULE 3: BOM BUILDER -->
+        <div class="module" id="moduleBom">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">BoM Builder</h2>
+                </div>
+                <p class="text-muted">BoM Builder module - Under construction</p>
+            </div>
+        </div>
+        
+        <!-- MODULE 4: MASTER RATE CARD -->
+        <div class="module" id="moduleRates">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Master Rate Card</h2>
+                    <button class="btn btn-primary" id="btnSaveRates">
+                        <i data-lucide="save"></i>
+                        Save Rate Card
+                    </button>
+                </div>
+                
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="tabRM">Raw Materials</button>
+                    <button class="tab-btn" data-tab="tabProcess">Process Rates</button>
+                    <button class="tab-btn" data-tab="tabOverhead">Overhead & Margin</button>
+                    <button class="tab-btn" data-tab="tabMold">Mold Amortization</button>
+                    <button class="tab-btn" data-tab="tabDesign">Design Cost</button>
+                    <button class="tab-btn" data-tab="tabSettings">Settings</button>
+                </div>
+                
+                <div class="tab-content active" id="tabRM">
+                    <button class="btn btn-primary mb-2" id="btnAddRM">
+                        <i data-lucide="plus"></i>
+                        Add Raw Material
+                    </button>
+                    <div class="table-wrapper">
+                        <table id="tableRM">
+                            <thead>
+                                <tr>
+                                    <th>Material</th>
+                                    <th>Grade</th>
+                                    <th>Unit</th>
+                                    <th>Rate (₹)</th>
+                                    <th>Supplier</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyRM"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tabProcess">
+                    <button class="btn btn-primary mb-2" id="btnAddProcess">
+                        <i data-lucide="plus"></i>
+                        Add Process Rate
+                    </button>
+                    <div class="table-wrapper">
+                        <table id="tableProcess">
+                            <thead>
+                                <tr>
+                                    <th>Process</th>
+                                    <th>Vendor</th>
+                                    <th>Rating Method</th>
+                                    <th>Rate (₹)</th>
+                                    <th>Min Charge</th>
+                                    <th>Active</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyProcess"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tabOverhead">
+                    <div style="max-width: 600px;">
+                        <div class="form-group">
+                            <label>Factory Overhead (%)</label>
+                            <input type="number" id="inputFactoryOH" step="0.1" value="12">
+                        </div>
+                        <div class="form-group">
+                            <label>Admin & Selling Overhead (%)</label>
+                            <input type="number" id="inputAdminOH" step="0.1" value="8">
+                        </div>
+                        <div class="form-group">
+                            <label>R&D Overhead (%)</label>
+                            <input type="number" id="inputRDOH" step="0.1" value="2">
+                        </div>
+                        <div class="form-group">
+                            <label>Quality/Rejection Buffer (%)</label>
+                            <input type="number" id="inputQualityBuf" step="0.1" value="2">
+                        </div>
+                        <div class="form-group">
+                            <label>Profit Margin (%)</label>
+                            <input type="number" id="inputProfitMargin" step="0.1" value="20">
+                        </div>
+                        <div class="form-group">
+                            <label>GST Rate (%)</label>
+                            <select id="inputGSTRate">
+                                <option value="0">0%</option>
+                                <option value="5">5%</option>
+                                <option value="12">12%</option>
+                                <option value="18" selected>18%</option>
+                                <option value="28">28%</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Transport Mode</label>
+                            <select id="inputTransportMode">
+                                <option value="pct">Percentage</option>
+                                <option value="fixed">Fixed Amount</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Transport Value</label>
+                            <input type="number" id="inputTransportValue" step="0.1" value="3">
+                            <small class="text-muted" id="transportHint">% of Stage 4 cost</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tabMold">
+                    <button class="btn btn-primary mb-2" id="btnAddMold">
+                        <i data-lucide="plus"></i>
+                        Add Mold
+                    </button>
+                    <div class="table-wrapper">
+                        <table id="tableMold">
+                            <thead>
+                                <tr>
+                                    <th>Mold Name</th>
+                                    <th>Total Cost (₹)</th>
+                                    <th>Life Units</th>
+                                    <th>₹/Unit</th>
+                                    <th>Units Made</th>
+                                    <th>% Done</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyMold"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tabDesign">
+                    <button class="btn btn-primary mb-2" id="btnAddDesign">
+                        <i data-lucide="plus"></i>
+                        Add Design Cost
+                    </button>
+                    <div class="table-wrapper">
+                        <table id="tableDesign">
+                            <thead>
+                                <tr>
+                                    <th>Design Name</th>
+                                    <th>Total Cost (₹)</th>
+                                    <th>Life Units</th>
+                                    <th>₹/Unit</th>
+                                    <th>Units Made</th>
+                                    <th>% Done</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyDesign"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tabSettings">
+                    <div style="max-width: 600px;">
+                        <div class="form-group">
+                            <label>Company Name</label>
+                            <input type="text" id="inputCompanyName" value="ASK Info-Solutions LLP">
+                        </div>
+                        <div class="form-group">
+                            <label>Address</label>
+                            <textarea id="inputCompanyAddress" rows="3">77, Shriram Niwas, Shirgaon Road, Nr Ashish Bhave Classes Badlapur (East) - 421503</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>GSTIN</label>
+                            <input type="text" id="inputCompanyGSTIN" value="27ABFFA5423K1ZF">
+                        </div>
+                        <div class="form-group">
+                            <label>Fiscal Year</label>
+                            <input type="text" id="inputFiscalYear" value="2024-25">
+                        </div>
+                        <div class="form-group">
+                            <label>Change Admin Password</label>
+                            <input type="password" id="inputNewPassword" placeholder="Leave blank to keep current">
+                        </div>
+                        <div class="flex gap-1">
+                            <button class="btn btn-primary" id="btnExportJSON">
+                                <i data-lucide="download"></i>
+                                Export All Data (JSON)
+                            </button>
+                            <button class="btn btn-secondary" id="btnImportJSON">
+                                <i data-lucide="upload"></i>
+                                Import Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- MODULE 5: CHALLAN TRACKER -->
+        <div class="module" id="moduleChallans">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Challan Tracker</h2>
+                    <button class="btn btn-primary" id="btnNewChallan">
+                        <i data-lucide="plus"></i>
+                        New Challan
+                    </button>
+                </div>
+                <div class="table-wrapper">
+                    <table id="tableChallan">
+                        <thead>
+                            <tr>
+                                <th>Challan No.</th>
+                                <th>Date</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Material</th>
+                                <th>Weight (Kg)</th>
+                                <th>Value (₹)</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyChallans"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- MODULE 6: HISTORY & AUDIT -->
+        <div class="module" id="moduleHistory">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">History & Audit Log</h2>
+                </div>
+                <p class="text-muted">History module - Under construction</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL: PASSWORD -->
+    <div class="modal-overlay" id="modalPassword">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Admin Authentication</h3>
+                <button class="modal-close" onclick="closeModal('modalPassword')">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Enter Admin Password</label>
+                    <input type="password" id="inputAdminPassword" placeholder="Password">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modalPassword')">Cancel</button>
+                <button class="btn btn-primary" id="btnSubmitPassword">Unlock</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL: ADD/EDIT PRODUCT -->
+    <div class="modal-overlay" id="modalProduct">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add Product</h3>
+                <button class="modal-close" onclick="closeModal('modalProduct')">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Product Name</label>
+                    <input type="text" id="inputProductName">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="inputProductCategory">
+                        <option value="Reflector">Reflector</option>
+                        <option value="Feed Assembly">Feed Assembly</option>
+                        <option value="Sub-component">Sub-component</option>
+                        <option value="NPM Assembly">NPM Assembly</option>
+                        <option value="Complete VSAT System">Complete VSAT System</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Flow</label>
+                    <select id="inputProductFlow">
+                        <option value="A">Flow A - Partial RM, Vendor Completes</option>
+                        <option value="B">Flow B - Full RM + Multi-Vendor Chain</option>
+                        <option value="C">Flow C - Outsourced + In-house Assembly</option>
+                        <option value="D">Flow D - Final System Assembly</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Target Selling Price (₹)</label>
+                    <input type="number" id="inputProductTarget" step="0.01">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modalProduct')">Cancel</button>
+                <button class="btn btn-primary" id="btnSaveProduct">Save Product</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL: ADD/EDIT RAW MATERIAL -->
+    <div class="modal-overlay" id="modalRM">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add Raw Material</h3>
+                <button class="modal-close" onclick="closeModal('modalRM')">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Material Name</label>
+                    <input type="text" id="inputRMMaterial">
+                </div>
+                <div class="form-group">
+                    <label>Grade/Specification</label>
+                    <input type="text" id="inputRMGrade">
+                </div>
+                <div class="form-group">
+                    <label>Unit</label>
+                    <select id="inputRMUnit">
+                        <option value="Kg">Kg</option>
+                        <option value="Sqm">Sqm</option>
+                        <option value="Sqft">Sqft</option>
+                        <option value="Rm">Running Meter</option>
+                        <option value="Nos">Nos</option>
+                        <option value="Roll">Roll</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Rate (₹)</label>
+                    <input type="number" id="inputRMRate" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Supplier</label>
+                    <input type="text" id="inputRMSupplier">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modalRM')">Cancel</button>
+                <button class="btn btn-primary" id="btnSaveRM">Save</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL: ADD/EDIT PROCESS -->
+    <div class="modal-overlay" id="modalProcess">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add Process Rate</h3>
+                <button class="modal-close" onclick="closeModal('modalProcess')">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Process Name</label>
+                    <input type="text" id="inputProcessName">
+                </div>
+                <div class="form-group">
+                    <label>Vendor Name</label>
+                    <input type="text" id="inputProcessVendor">
+                </div>
+                <div class="form-group">
+                    <label>Rating Method</label>
+                    <select id="inputProcessMethod">
+                        <option value="per-kg-input">Per Kg - Input Weight</option>
+                        <option value="per-kg-output">Per Kg - Output Weight</option>
+                        <option value="per-sqft">Per Sq.ft</option>
+                        <option value="per-sqm">Per Sq.meter</option>
+                        <option value="per-rm">Per Running Meter</option>
+                        <option value="per-piece">Per Piece</option>
+                        <option value="per-hour">Per Hour</option>
+                        <option value="lumpsum">Lumpsum</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Rate (₹)</label>
+                    <input type="number" id="inputProcessRate" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Minimum Charge (₹)</label>
+                    <input type="number" id="inputProcessMinCharge" step="0.01" value="0">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="inputProcessActive" checked>
+                        Active
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modalProcess')">Cancel</button>
+                <button class="btn btn-primary" id="btnSaveProcess">Save</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL: ADD/EDIT MOLD -->
+    <div class="modal-overlay" id="modalMold">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add Mold</h3>
+                <button class="modal-close" onclick="closeModal('modalMold')">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Mold Name</label>
+                    <input type="text" id="inputMoldName">
+                </div>
+                <div class="form-group">
+                    <label>Total Cost (₹)</label>
+                    <input type="number" id="inputMoldCost" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Life Units</label>
+                    <input type="number" id="inputMoldLife" step="1">
+                </div>
+                <div class="form-group">
+                    <label>Units Made</label>
+                    <input type="number" id="inputMoldUnitsMade" step="1" value="0">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modalMold')">Cancel</button>
+                <button class="btn btn-primary" id="btnSaveMold">Save</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL: ADD/EDIT DESIGN -->
+    <div class="modal-overlay" id="modalDesign">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add Design Cost</h3>
+                <button class="modal-close" onclick="closeModal('modalDesign')">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Design Name</label>
+                    <input type="text" id="inputDesignName">
+                </div>
+                <div class="form-group">
+                    <label>Total Cost (₹)</label>
+                    <input type="number" id="inputDesignCost" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Life Units</label>
+                    <input type="number" id="inputDesignLife" step="1">
+                </div>
+                <div class="form-group">
+                    <label>Units Made</label>
+                    <input type="number" id="inputDesignUnitsMade" step="1" value="0">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('modalDesign')">Cancel</button>
+                <button class="btn btn-primary" id="btnSaveDesign">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // PART 1: CORE DATA STRUCTURES & STORAGE
+        // ============================================
+        
+        class DataStore {
+            constructor() {
+                this.keys = {
+                    auth: 'ask_auth',
+                    settings: 'ask_settings',
+                    masterRM: 'ask_master_rm',
+                    masterProcess: 'ask_master_process',
+                    masterOverhead: 'ask_master_overhead',
+                    masterMolds: 'ask_master_molds',
+                    masterDesign: 'ask_master_design',
+                    products: 'ask_products',
+                    boms: 'ask_boms',
+                    costings: 'ask_costings',
+                    challans: 'ask_challans',
+                    challanSeq: 'ask_challan_seq',
+                    rateLog: 'ask_rate_log'
+                };
+            }
+            
+            get(key) {
+                try {
+                    const data = localStorage.getItem(this.keys[key] || key);
+                    return data ? JSON.parse(data) : null;
+                } catch (e) {
+                    console.error('Error reading from localStorage:', e);
+                    return null;
+                }
+            }
+            
+            set(key, value) {
+                try {
+                    localStorage.setItem(this.keys[key] || key, JSON.stringify(value));
+                    return true;
+                } catch (e) {
+                    console.error('Error writing to localStorage:', e);
+                    if (e.name === 'QuotaExceededError') {
+                        showToast('Storage quota exceeded! Please export and clear old data.', 'error');
+                    }
+                    return false;
+                }
+            }
+            
+            checkFirstLaunch() {
+                return !this.get('products');
+            }
+            
+            initializeDemo() {
+                // Initialize settings
+                this.set('settings', {
+                    companyName: 'ASK Info-Solutions LLP',
+                    address: '77, Shriram Niwas, Shirgaon Road, Nr Ashish Bhave Classes Badlapur (East) - 421503',
+                    gstin: '27ABFFA5423K1ZF',
+                    fiscalYear: '2024-25'
+                });
+                
+                // Initialize overhead settings
+                this.set('masterOverhead', {
+                    factoryOH: 12,
+                    adminOH: 8,
+                    rdOH: 2,
+                    qualityBuf: 2,
+                    profitMargin: 20,
+                    gstRate: 18,
+                    transportMode: 'pct',
+                    transportValue: 3
+                });
+                
+                // Initialize demo raw materials
+                this.set('masterRM', [
+                    {id: 'rm1', material: 'MS Sheet IS2062', grade: 'IS2062', unit: 'Kg', rate: 58, supplier: 'Steel Corp'},
+                    {id: 'rm2', material: 'GI Sheet IS277', grade: 'IS277', unit: 'Kg', rate: 62, supplier: 'Steel Corp'},
+                    {id: 'rm3', material: 'MS Angle 40×40×5', grade: '40×40×5', unit: 'Kg', rate: 54, supplier: 'Steel Corp'},
+                    {id: 'rm4', material: 'MS Pipe Medium', grade: 'Medium', unit: 'Kg', rate: 55, supplier: 'Steel Corp'},
+                    {id: 'rm5', material: 'MS Flat 50×6', grade: '50×6', unit: 'Kg', rate: 56, supplier: 'Steel Corp'},
+                    {id: 'rm6', material: 'Al Sheet 6061 T6', grade: '6061 T6', unit: 'Kg', rate: 195, supplier: 'Al Traders'},
+                    {id: 'rm7', material: 'Al Round Bar 6061', grade: '6061', unit: 'Kg', rate: 210, supplier: 'Al Traders'},
+                    {id: 'rm8', material: 'SS 304 Sheet', grade: '304', unit: 'Kg', rate: 185, supplier: 'SS Suppliers'},
+                    {id: 'rm9', material: 'SMC Compound Grade A', grade: 'Grade A', unit: 'Kg', rate: 145, supplier: 'Composite Ltd'},
+                    {id: 'rm10', material: 'Fiberglass 200gsm', grade: '200gsm', unit: 'Sqm', rate: 320, supplier: 'FRP Supplies'},
+                    {id: 'rm11', material: 'Epoxy Resin LY556', grade: 'LY556', unit: 'Kg', rate: 280, supplier: 'Resin Co'},
+                    {id: 'rm12', material: 'Copper ETP C110', grade: 'C110', unit: 'Kg', rate: 680, supplier: 'Metal Traders'},
+                    {id: 'rm13', material: 'PU Foam 40 density', grade: '40D', unit: 'Kg', rate: 220, supplier: 'Foam Supply'},
+                    {id: 'rm14', material: 'Corrugated Box 5-ply', grade: '5-ply', unit: 'Nos', rate: 85, supplier: 'Pack Ltd'},
+                    {id: 'rm15', material: 'Foam Insert Custom', grade: 'Custom', unit: 'Nos', rate: 45, supplier: 'Pack Ltd'},
+                    {id: 'rm16', material: 'PE Shrink Wrap', grade: 'Standard', unit: 'Roll', rate: 280, supplier: 'Pack Ltd'}
+                ]);
+                
+                // Initialize demo process rates
+                this.set('masterProcess', [
+                    {id: 'p1', process: 'Laser Cutting', vendor: 'Laser Works A', method: 'per-kg-input', rate: 12, minCharge: 0, active: true},
+                    {id: 'p2', process: 'Turret Punching', vendor: 'Sheet Metal Works', method: 'per-kg-input', rate: 10, minCharge: 0, active: true},
+                    {id: 'p3', process: 'Shearing', vendor: 'Any Fab', method: 'per-kg-input', rate: 4, minCharge: 0, active: true},
+                    {id: 'p4', process: 'Bending', vendor: 'Fab A', method: 'per-kg-output', rate: 8, minCharge: 0, active: true},
+                    {id: 'p5', process: 'MIG Welding', vendor: 'Weld A', method: 'per-kg-input', rate: 380, minCharge: 0, active: true},
+                    {id: 'p6', process: 'MIG Welding', vendor: 'Weld B', method: 'lumpsum', rate: 850, minCharge: 0, active: true},
+                    {id: 'p7', process: 'Grinding', vendor: 'Fab A', method: 'per-kg-output', rate: 8, minCharge: 0, active: true},
+                    {id: 'p8', process: 'Drilling CNC', vendor: 'Machine Shop', method: 'per-piece', rate: 8, minCharge: 0, active: true},
+                    {id: 'p9', process: 'Tapping', vendor: 'Machine Shop', method: 'per-piece', rate: 12, minCharge: 0, active: true},
+                    {id: 'p10', process: 'Sand Blasting', vendor: 'Blast A', method: 'per-kg-input', rate: 8, minCharge: 0, active: true},
+                    {id: 'p11', process: 'Phosphating', vendor: 'Pre-treat', method: 'per-sqft', rate: 4.5, minCharge: 0, active: true},
+                    {id: 'p12', process: 'Powder Coating', vendor: 'PC Vendor A', method: 'per-kg-output', rate: 35, minCharge: 0, active: true},
+                    {id: 'p13', process: 'Powder Coating', vendor: 'PC Vendor B', method: 'per-sqft', rate: 18, minCharge: 0, active: true},
+                    {id: 'p14', process: 'Galvanizing', vendor: 'Galv A', method: 'per-kg-output', rate: 42, minCharge: 0, active: true},
+                    {id: 'p15', process: 'SMC Moulding', vendor: 'Mould Vendor A', method: 'per-kg-input', rate: 85, minCharge: 0, active: true},
+                    {id: 'p16', process: 'Trimming', vendor: 'Mould Vendor A', method: 'lumpsum', rate: 45, minCharge: 0, active: true},
+                    {id: 'p17', process: 'Al Die Casting', vendor: 'Die Caster', method: 'lumpsum', rate: 380, minCharge: 0, active: true},
+                    {id: 'p18', process: 'VMC Machining', vendor: 'Machine Shop A', method: 'per-hour', rate: 280, minCharge: 0, active: true},
+                    {id: 'p19', process: 'Nickel Electroplating', vendor: 'Plating Works', method: 'per-sqft', rate: 65, minCharge: 0, active: true},
+                    {id: 'p20', process: 'Anodizing', vendor: 'Anodize House', method: 'per-sqft', rate: 55, minCharge: 0, active: true}
+                ]);
+                
+                // Initialize demo molds
+                this.set('masterMolds', [
+                    {id: 'm1', name: 'Reflector 1.2m Mold', totalCost: 350000, lifeUnits: 3000, unitsMade: 0},
+                    {id: 'm2', name: 'Feed Horn Mold', totalCost: 180000, lifeUnits: 5000, unitsMade: 0},
+                    {id: 'm3', name: 'OMT Mold', totalCost: 120000, lifeUnits: 5000, unitsMade: 0},
+                    {id: 'm4', name: 'Radome Mold', totalCost: 220000, lifeUnits: 4000, unitsMade: 0},
+                    {id: 'm5', name: 'Radome Ring Mold', totalCost: 95000, lifeUnits: 5000, unitsMade: 0},
+                    {id: 'm6', name: 'Filter Mold', totalCost: 110000, lifeUnits: 5000, unitsMade: 0}
+                ]);
+                
+                // Initialize demo design costs
+                this.set('masterDesign', [
+                    {id: 'd1', name: 'VSAT 1.2m System Design', totalCost: 850000, lifeUnits: 500, unitsMade: 0},
+                    {id: 'd2', name: 'Reflector Tooling Design', totalCost: 120000, lifeUnits: 1000, unitsMade: 0},
+                    {id: 'd3', name: 'Feed Assy Design', totalCost: 85000, lifeUnits: 500, unitsMade: 0},
+                    {id: 'd4', name: 'NPM Design', totalCost: 65000, lifeUnits: 500, unitsMade: 0}
+                ]);
+                
+                // Initialize demo products (simplified - will add full BoM later)
+                this.set('products', [
+                    {
+                        id: 'prod1',
+                        code: 'ASK-PROD-001',
+                        name: 'VSAT 1.2m Reflector',
+                        category: 'Reflector',
+                        flow: 'A',
+                        targetPrice: 250000,
+                        status: 'Active',
+                        createdDate: new Date().toISOString()
+                    },
+                    {
+                        id: 'prod2',
+                        code: 'ASK-PROD-002',
+                        name: 'Feed Horn - Al Die Cast',
+                        category: 'Sub-component',
+                        flow: 'B',
+                        targetPrice: 380000,
+                        status: 'Active',
+                        createdDate: new Date().toISOString()
+                    },
+                    {
+                        id: 'prod3',
+                        code: 'ASK-PROD-003',
+                        name: 'OMT - Ortho Mode Transducer',
+                        category: 'Sub-component',
+                        flow: 'B',
+                        targetPrice: 420000,
+                        status: 'Active',
+                        createdDate: new Date().toISOString()
+                    },
+                    {
+                        id: 'prod4',
+                        code: 'ASK-PROD-004',
+                        name: 'NPM Assembly Kit',
+                        category: 'NPM Assembly',
+                        flow: 'B',
+                        targetPrice: 1400000,
+                        status: 'Active',
+                        createdDate: new Date().toISOString()
+                    },
+                    {
+                        id: 'prod5',
+                        code: 'ASK-PROD-005',
+                        name: 'Feed Assembly',
+                        category: 'Feed Assembly',
+                        flow: 'C',
+                        targetPrice: 1800000,
+                        status: 'Active',
+                        createdDate: new Date().toISOString()
+                    },
+                    {
+                        id: 'prod6',
+                        code: 'ASK-PROD-006',
+                        name: 'Complete VSAT 1.2m System',
+                        category: 'Complete VSAT System',
+                        flow: 'D',
+                        targetPrice: 8500000,
+                        status: 'Active',
+                        createdDate: new Date().toISOString()
+                    }
+                ]);
+                
+                // Initialize empty BoMs and costings
+                this.set('boms', {});
+                this.set('costings', {});
+                this.set('challans', []);
+                this.set('challanSeq', 1);
+                this.set('rateLog', []);
+                
+                showToast('Demo data loaded successfully!', 'success');
+            }
+        }
+        
+        // ============================================
+        // PART 2: AUTHENTICATION MANAGER
+        // ============================================
+        
+        class AuthManager {
+            constructor(dataStore) {
+                this.dataStore = dataStore;
+                this.defaultPassword = 'ASK@2024';
+                this.sessionUnlocked = false;
+            }
+            
+            async hashPassword(password) {
+                const encoder = new TextEncoder();
+                const data = encoder.encode(password);
+                const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+            
+            async initialize() {
+                let storedHash = this.dataStore.get('auth');
+                if (!storedHash) {
+                    storedHash = await this.hashPassword(this.defaultPassword);
+                    this.dataStore.set('auth', storedHash);
+                }
+            }
+            
+            async verify(password) {
+                const inputHash = await this.hashPassword(password);
+                const storedHash = this.dataStore.get('auth');
+                return inputHash === storedHash;
+            }
+            
+            unlock() {
+                this.sessionUnlocked = true;
+                document.body.classList.add('admin-mode');
+                document.querySelectorAll('.nav-link.locked').forEach(link => {
+                    link.classList.remove('locked');
+                });
+                document.querySelectorAll('[disabled]').forEach(el => {
+                    if (el.id !== 'inputAdminPassword') el.disabled = false;
+                });
+                document.getElementById('lockBtn').innerHTML = `
+                    <i data-lucide="unlock"></i>
+                    <span>Lock Admin</span>
+                `;
+                lucide.createIcons();
+                showToast('Admin mode unlocked!', 'success');
+            }
+            
+            lock() {
+                this.sessionUnlocked = false;
+                document.body.classList.remove('admin-mode');
+                document.querySelectorAll('.nav-link[data-module="bom"], .nav-link[data-module="rates"], .nav-link[data-module="challans"], .nav-link[data-module="history"]').forEach(link => {
+                    link.classList.add('locked');
+                });
+                document.getElementById('lockBtn').innerHTML = `
+                    <i data-lucide="lock"></i>
+                    <span>Unlock Admin</span>
+                `;
+                lucide.createIcons();
+                showToast('Admin mode locked', 'info');
+            }
+            
+            isUnlocked() {
+                return this.sessionUnlocked;
+            }
+        }
+        
+        // ============================================
+        // PART 3: CALCULATOR (INTEGER PAISE ARITHMETIC)
+        // ============================================
+        
+        class Calculator {
+            // Convert rupees to paise (integer arithmetic)
+            toPaise(rupees) {
+                return Math.round(rupees * 100);
+            }
+            
+            // Convert paise to rupees
+            toRupees(paise) {
+                return paise / 100;
+            }
+            
+            // Format to Indian currency
+            formatINR(paise) {
+                const rupees = this.toRupees(paise);
+                return '₹' + rupees.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            }
+            
+            // Calculate process cost based on method
+            calculateProcessCost(method, rate, param, minCharge = 0) {
+                const ratePaise = this.toPaise(rate);
+                const minChargePaise = this.toPaise(minCharge);
+                let costPaise = 0;
+                
+                switch(method) {
+                    case 'per-kg-input':
+                    case 'per-kg-output':
+                    case 'per-sqft':
+                    case 'per-sqm':
+                    case 'per-rm':
+                    case 'per-piece':
+                    case 'per-hour':
+                        costPaise = Math.round((param * ratePaise));
+                        break;
+                    case 'lumpsum':
+                        costPaise = ratePaise;
+                        break;
+                    default:
+                        costPaise = 0;
+                }
+                
+                // Apply minimum charge if configured
+                if (minChargePaise > 0 && costPaise < minChargePaise) {
+                    costPaise = minChargePaise;
+                }
+                
+                return costPaise;
+            }
+            
+            // Calculate all 6 stages
+            calculateStages(bomData, overheadSettings) {
+                const stages = {};
+                
+                // Stage 1: Base Manufacturing Cost
+                stages.stage1 = bomData.rmCost + bomData.processCost + bomData.boughtOutCost + bomData.labourCost + bomData.packingCost;
+                
+                // Stage 2: + Mold Amortization
+                stages.stage2 = stages.stage1 + bomData.moldCost;
+                
+                // Stage 3: + Design Cost
+                stages.stage3 = stages.stage2 + bomData.designCost;
+                
+                // Stage 4: + Transport
+                if (overheadSettings.transportMode === 'pct') {
+                    const transportCost = Math.round(stages.stage3 * overheadSettings.transportValue / 100);
+                    stages.stage4 = stages.stage3 + transportCost;
+                    stages.transportCost = transportCost;
+                } else {
+                    const transportFixed = this.toPaise(overheadSettings.transportValue);
+                    stages.stage4 = stages.stage3 + transportFixed;
+                    stages.transportCost = transportFixed;
+                }
+                
+                // Stage 5: + All Overheads
+                const factoryOH = Math.round(stages.stage4 * overheadSettings.factoryOH / 100);
+                const adminOH = Math.round(stages.stage4 * overheadSettings.adminOH / 100);
+                const rdOH = Math.round(stages.stage4 * overheadSettings.rdOH / 100);
+                const qualityBuf = Math.round(stages.stage4 * overheadSettings.qualityBuf / 100);
+                stages.stage5 = stages.stage4 + factoryOH + adminOH + rdOH + qualityBuf;
+                stages.factoryOH = factoryOH;
+                stages.adminOH = adminOH;
+                stages.rdOH = rdOH;
+                stages.qualityBuf = qualityBuf;
+                
+                // Stage 6: + Profit Margin (Selling Price ex-GST)
+                const profitMargin = Math.round(stages.stage5 * overheadSettings.profitMargin / 100);
+                stages.stage6 = stages.stage5 + profitMargin;
+                stages.profitMargin = profitMargin;
+                
+                // Final Price: + GST
+                const gst = Math.round(stages.stage6 * overheadSettings.gstRate / 100);
+                stages.finalPrice = stages.stage6 + gst;
+                stages.gst = gst;
+                
+                // Gross Margin Percentage
+                stages.grossMarginPct = ((stages.stage6 - stages.stage1) / stages.stage6 * 100).toFixed(2);
+                
+                return stages;
+            }
+        }
+        
+        // ============================================
+        // PART 4: UI UTILITIES
+        // ============================================
+        
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            
+            const icon = {
+                success: 'check-circle',
+                error: 'x-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            }[type] || 'info';
+            
+            toast.innerHTML = `
+                <i data-lucide="${icon}"></i>
+                <span>${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+        
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('active');
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+        
+        function switchModule(moduleName) {
+            // Hide all modules
+            document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+            // Show selected module
+            document.getElementById(`module${moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}`).classList.add('active');
+            // Update nav active state
+            document.querySelectorAll('.nav-link').forEach(link => {
+                if (link.dataset.module === moduleName) {
+                    link.classList.add('active');
+                } else {
+                    link.classList.remove('active');
+                }
+            });
+        }
+        
+        // ============================================
+        // PART 5: DASHBOARD RENDERER
+        // ============================================
+        
+        class DashboardRenderer {
+            constructor(dataStore, calculator) {
+                this.dataStore = dataStore;
+                this.calculator = calculator;
+            }
+            
+            render() {
+                this.renderStats();
+                this.renderProductGrid();
+            }
+            
+            renderStats() {
+                const products = this.dataStore.get('products') || [];
+                const challans = this.dataStore.get('challans') || [];
+                const openChallans = challans.filter(c => c.status !== 'Received').length;
+                
+                document.getElementById('statTotalProducts').textContent = products.length;
+                document.getElementById('statOpenChallans').textContent = openChallans;
+                document.getElementById('statLastRevision').textContent = new Date().toLocaleDateString('en-IN');
+                document.getElementById('statAvgMargin').textContent = '20.0%'; // Simplified
+            }
+            
+            renderProductGrid() {
+                const products = this.dataStore.get('products') || [];
+                const grid = document.getElementById('productGrid');
+                
+                if (products.length === 0) {
+                    grid.innerHTML = '<p class="text-muted">No products found. Add your first product!</p>';
+                    return;
+                }
+                
+                grid.innerHTML = products.map(product => {
+                    const price = this.calculator.formatINR(product.targetPrice);
+                    const flowBadge = `badge-flow-${product.flow.toLowerCase()}`;
+                    const marginClass = 'margin-high'; // Simplified
+                    
+                    return `
+                        <div class="product-card" onclick="viewProductCosting('${product.id}')">
+                            <div class="product-header">
+                                <div>
+                                    <div class="product-name">${product.name}</div>
+                                    <div class="mt-1">
+                                        <span class="badge ${flowBadge}">Flow ${product.flow}</span>
+                                        <span class="badge" style="background: rgba(100, 116, 139, 0.2); color: var(--text-muted);">${product.category}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="product-price">${price}</div>
+                            <div class="flex items-center justify-between mt-1">
+                                <span class="margin-indicator ${marginClass}">Margin: 20%</span>
+                                <span class="text-muted" style="font-size: 0.75rem;">v1.0</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+        
+        // ============================================
+        // PART 6: MASTER RATE CARD RENDERER
+        // ============================================
+        
+        class RateCardRenderer {
+            constructor(dataStore, calculator) {
+                this.dataStore = dataStore;
+                this.calculator = calculator;
+                this.currentEditId = null;
+            }
+            
+            renderAllTabs() {
+                this.renderRMTab();
+                this.renderProcessTab();
+                this.renderOverheadTab();
+                this.renderMoldTab();
+                this.renderDesignTab();
+                this.renderSettingsTab();
+            }
+            
+            renderRMTab() {
+                const materials = this.dataStore.get('masterRM') || [];
+                const tbody = document.getElementById('tbodyRM');
+                
+                tbody.innerHTML = materials.map(rm => `
+                    <tr>
+                        <td>${rm.material}</td>
+                        <td>${rm.grade}</td>
+                        <td>${rm.unit}</td>
+                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(rm.rate))}</td>
+                        <td>${rm.supplier}</td>
+                        <td>
+                            <button class="btn btn-secondary" onclick="editRM('${rm.id}')">
+                                <i data-lucide="edit-2"></i>
+                            </button>
+                            <button class="btn btn-danger" onclick="deleteRM('${rm.id}')">
+                                <i data-lucide="trash-2"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+                
+                lucide.createIcons();
+            }
+            
+            renderProcessTab() {
+                const processes = this.dataStore.get('masterProcess') || [];
+                const tbody = document.getElementById('tbodyProcess');
+                
+                tbody.innerHTML = processes.map(proc => `
+                    <tr>
+                        <td>${proc.process}</td>
+                        <td>${proc.vendor}</td>
+                        <td>${this.getMethodLabel(proc.method)}</td>
+                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(proc.rate))}</td>
+                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(proc.minCharge))}</td>
+                        <td>${proc.active ? '✓' : '—'}</td>
+                        <td>
+                            <button class="btn btn-secondary" onclick="editProcess('${proc.id}')">
+                                <i data-lucide="edit-2"></i>
+                            </button>
+                            <button class="btn btn-danger" onclick="deleteProcess('${proc.id}')">
+                                <i data-lucide="trash-2"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+                
+                lucide.createIcons();
+            }
+            
+            renderMoldTab() {
+                const molds = this.dataStore.get('masterMolds') || [];
+                const tbody = document.getElementById('tbodyMold');
+                
+                tbody.innerHTML = molds.map(mold => {
+                    const perUnit = mold.lifeUnits > 0 ? mold.totalCost / mold.lifeUnits : 0;
+                    const pctDone = mold.lifeUnits > 0 ? (mold.unitsMade / mold.lifeUnits * 100).toFixed(1) : 0;
+                    
+                    return `
+                        <tr>
+                            <td>${mold.name}</td>
+                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(mold.totalCost))}</td>
+                            <td class="text-right">${mold.lifeUnits.toLocaleString('en-IN')}</td>
+                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
+                            <td class="text-right">${mold.unitsMade.toLocaleString('en-IN')}</td>
+                            <td class="text-right">${pctDone}%</td>
+                            <td>
+                                <button class="btn btn-secondary" onclick="editMold('${mold.id}')">
+                                    <i data-lucide="edit-2"></i>
+                                </button>
+                                <button class="btn btn-danger" onclick="deleteMold('${mold.id}')">
+                                    <i data-lucide="trash-2"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                
+                lucide.createIcons();
+            }
+            
+            renderDesignTab() {
+                const designs = this.dataStore.get('masterDesign') || [];
+                const tbody = document.getElementById('tbodyDesign');
+                
+                tbody.innerHTML = designs.map(design => {
+                    const perUnit = design.lifeUnits > 0 ? design.totalCost / design.lifeUnits : 0;
+                    const pctDone = design.lifeUnits > 0 ? (design.unitsMade / design.lifeUnits * 100).toFixed(1) : 0;
+                    
+                    return `
+                        <tr>
+                            <td>${design.name}</td>
+                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(design.totalCost))}</td>
+                            <td class="text-right">${design.lifeUnits.toLocaleString('en-IN')}</td>
+                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
+                            <td class="text-right">${design.unitsMade.toLocaleString('en-IN')}</td>
+                            <td class="text-right">${pctDone}%</td>
+                            <td>
+                                <button class="btn btn-secondary" onclick="editDesign('${design.id}')">
+                                    <i data-lucide="edit-2"></i>
+                                </button>
+                                <button class="btn btn-danger" onclick="deleteDesign('${design.id}')">
+                                    <i data-lucide="trash-2"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                
+                lucide.createIcons();
+            }
+            
+            renderOverheadTab() {
+                const settings = this.dataStore.get('masterOverhead') || {};
+                document.getElementById('inputFactoryOH').value = settings.factoryOH || 12;
+                document.getElementById('inputAdminOH').value = settings.adminOH || 8;
+                document.getElementById('inputRDOH').value = settings.rdOH || 2;
+                document.getElementById('inputQualityBuf').value = settings.qualityBuf || 2;
+                document.getElementById('inputProfitMargin').value = settings.profitMargin || 20;
+                document.getElementById('inputGSTRate').value = settings.gstRate || 18;
+                document.getElementById('inputTransportMode').value = settings.transportMode || 'pct';
+                document.getElementById('inputTransportValue').value = settings.transportValue || 3;
+            }
+            
+            renderSettingsTab() {
+                const settings = this.dataStore.get('settings') || {};
+                document.getElementById('inputCompanyName').value = settings.companyName || '';
+                document.getElementById('inputCompanyAddress').value = settings.address || '';
+                document.getElementById('inputCompanyGSTIN').value = settings.gstin || '';
+                document.getElementById('inputFiscalYear').value = settings.fiscalYear || '2024-25';
+            }
+            
+            getMethodLabel(method) {
+                const labels = {
+                    'per-kg-input': 'Per Kg (Input)',
+                    'per-kg-output': 'Per Kg (Output)',
+                    'per-sqft': 'Per Sq.ft',
+                    'per-sqm': 'Per Sq.m',
+                    'per-rm': 'Per Running Meter',
+                    'per-piece': 'Per Piece',
+                    'per-hour': 'Per Hour',
+                    'lumpsum': 'Lumpsum'
+                };
+                return labels[method] || method;
+            }
+        }
+        
+        // ============================================
+        // PART 7: COSTING VIEWER RENDERER
+        // ============================================
+        
+        class CostingRenderer {
+            constructor(dataStore, calculator) {
+                this.dataStore = dataStore;
+                this.calculator = calculator;
+                this.currentProductId = null;
+                this.currentStage = 1;
+            }
+            
+            renderProductSelector() {
+                const products = this.dataStore.get('products') || [];
+                const select = document.getElementById('costingProductSelect');
+                
+                select.innerHTML = '<option value="">Choose a product...</option>' +
+                    products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+            }
+            
+            viewProduct(productId) {
+                this.currentProductId = productId;
+                const product = (this.dataStore.get('products') || []).find(p => p.id === productId);
+                
+                if (!product) {
+                    showToast('Product not found', 'error');
+                    return;
+                }
+                
+                document.getElementById('costingContent').classList.remove('hidden');
+                document.getElementById('costingProductName').textContent = product.name;
+                document.getElementById('costingProductSelect').value = productId;
+                
+                this.renderCostingTable();
+            }
+            
+            renderCostingTable() {
+                // For MVP, show simplified costing
+                const product = (this.dataStore.get('products') || []).find(p => p.id === this.currentProductId);
+                if (!product) return;
+                
+                const overheadSettings = this.dataStore.get('masterOverhead') || {};
+                
+                // Simplified calculation for demo
+                const stage1 = product.targetPrice; // Using target as base for demo
+                const moldCost = this.calculator.toPaise(100); // Placeholder
+                const stage2 = stage1 + moldCost;
+                const designCost = this.calculator.toPaise(150); // Placeholder
+                const stage3 = stage2 + designCost;
+                const transportCost = Math.round(stage3 * (overheadSettings.transportValue || 3) / 100);
+                const stage4 = stage3 + transportCost;
+                const factoryOH = Math.round(stage4 * (overheadSettings.factoryOH || 12) / 100);
+                const adminOH = Math.round(stage4 * (overheadSettings.adminOH || 8) / 100);
+                const rdOH = Math.round(stage4 * (overheadSettings.rdOH || 2) / 100);
+                const qualityBuf = Math.round(stage4 * (overheadSettings.qualityBuf || 2) / 100);
+                const stage5 = stage4 + factoryOH + adminOH + rdOH + qualityBuf;
+                const profitMargin = Math.round(stage5 * (overheadSettings.profitMargin || 20) / 100);
+                const stage6 = stage5 + profitMargin;
+                const gst = Math.round(stage6 * (overheadSettings.gstRate || 18) / 100);
+                const finalPrice = stage6 + gst;
+                
+                const container = document.getElementById('costingTableContainer');
+                container.innerHTML = `
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th colspan="2">Cost Breakdown</th>
+                                    <th class="text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="2"><strong>STAGE 1 — Base Manufacturing Cost</strong></td>
+                                    <td class="amount-cell"><strong>${this.calculator.formatINR(stage1)}</strong></td>
+                                </tr>
+                                ${this.currentStage >= 2 ? `
+                                <tr>
+                                    <td></td>
+                                    <td>+ Mold Amortization</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(moldCost)}</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2"><strong>STAGE 2 TOTAL</strong></td>
+                                    <td class="amount-cell"><strong>${this.calculator.formatINR(stage2)}</strong></td>
+                                </tr>
+                                ` : ''}
+                                ${this.currentStage >= 3 ? `
+                                <tr>
+                                    <td></td>
+                                    <td>+ Design Cost Amortization</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(designCost)}</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2"><strong>STAGE 3 TOTAL</strong></td>
+                                    <td class="amount-cell"><strong>${this.calculator.formatINR(stage3)}</strong></td>
+                                </tr>
+                                ` : ''}
+                                ${this.currentStage >= 4 ? `
+                                <tr>
+                                    <td></td>
+                                    <td>+ Transport @ ${overheadSettings.transportValue || 3}%</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(transportCost)}</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2"><strong>STAGE 4 TOTAL</strong></td>
+                                    <td class="amount-cell"><strong>${this.calculator.formatINR(stage4)}</strong></td>
+                                </tr>
+                                ` : ''}
+                                ${this.currentStage >= 5 ? `
+                                <tr>
+                                    <td></td>
+                                    <td>+ Factory Overhead @ ${overheadSettings.factoryOH || 12}%</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(factoryOH)}</td>
+                                </tr>
+                                <tr>
+                                    <td></td>
+                                    <td>+ Admin Overhead @ ${overheadSettings.adminOH || 8}%</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(adminOH)}</td>
+                                </tr>
+                                <tr>
+                                    <td></td>
+                                    <td>+ R&D Overhead @ ${overheadSettings.rdOH || 2}%</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(rdOH)}</td>
+                                </tr>
+                                <tr>
+                                    <td></td>
+                                    <td>+ Quality Buffer @ ${overheadSettings.qualityBuf || 2}%</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(qualityBuf)}</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2"><strong>STAGE 5 TOTAL (Total Cost)</strong></td>
+                                    <td class="amount-cell"><strong>${this.calculator.formatINR(stage5)}</strong></td>
+                                </tr>
+                                ` : ''}
+                                ${this.currentStage >= 6 ? `
+                                <tr>
+                                    <td></td>
+                                    <td>+ Profit Margin @ ${overheadSettings.profitMargin || 20}%</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(profitMargin)}</td>
+                                </tr>
+                                <tr style="border-top: 2px solid var(--accent-blue);">
+                                    <td colspan="2"><strong>STAGE 6 — SELLING PRICE (ex-GST)</strong></td>
+                                    <td class="amount-cell"><strong style="color: var(--accent-gold); font-size: 1.125rem;">${this.calculator.formatINR(stage6)}</strong></td>
+                                </tr>
+                                <tr>
+                                    <td></td>
+                                    <td>+ GST @ ${overheadSettings.gstRate || 18}%</td>
+                                    <td class="amount-cell">${this.calculator.formatINR(gst)}</td>
+                                </tr>
+                                <tr style="border-top: 2px solid var(--accent-gold);">
+                                    <td colspan="2"><strong>FINAL PRICE (incl. GST)</strong></td>
+                                    <td class="amount-cell"><strong style="color: var(--success); font-size: 1.25rem;">${this.calculator.formatINR(finalPrice)}</strong></td>
+                                </tr>
+                                ` : ''}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top: var(--spacing-lg); padding: var(--spacing-lg); background: var(--surface-2); border-radius: var(--radius-md);">
+                        <div class="flex justify-between">
+                            <div>
+                                <div class="text-muted" style="font-size: 0.875rem;">Target Price</div>
+                                <div style="font-family: var(--font-mono); font-size: 1.125rem;">${this.calculator.formatINR(product.targetPrice)}</div>
+                            </div>
+                            <div>
+                                <div class="text-muted" style="font-size: 0.875rem;">Gross Margin</div>
+                                <div class="text-success" style="font-family: var(--font-mono); font-size: 1.125rem;">20.0%</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            setStage(stage) {
+                this.currentStage = stage;
+                
+                // Update stage selector
+                document.querySelectorAll('.stage-btn').forEach(btn => {
+                    if (parseInt(btn.dataset.stage) === stage) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+                
+                // Re-render costing table
+                this.renderCostingTable();
+            }
+        }
+        
+        // ============================================
+        // PART 8: GLOBAL INSTANCES
+        // ============================================
+        
+        const dataStore = new DataStore();
+        const authManager = new AuthManager(dataStore);
+        const calculator = new Calculator();
+        const dashboardRenderer = new DashboardRenderer(dataStore, calculator);
+        const rateCardRenderer = new RateCardRenderer(dataStore, calculator);
+        const costingRenderer = new CostingRenderer(dataStore, calculator);
+        
+        // ============================================
+        // PART 9: INITIALIZATION
+        // ============================================
+        
+        async function initialize() {
+            // Initialize authentication
+            await authManager.initialize();
+            
+            // Check first launch and load demo data
+            if (dataStore.checkFirstLaunch()) {
+                dataStore.initializeDemo();
+            }
+            
+            // Render dashboard
+            dashboardRenderer.render();
+            
+            // Initialize costing product selector
+            costingRenderer.renderProductSelector();
+            
+            // Initialize Lucide icons
+            lucide.createIcons();
+            
+            // Setup event listeners
+            setupEventListeners();
+        }
+        
+        // ============================================
+        // PART 10: EVENT LISTENERS
+        // ============================================
+        
+        function setupEventListeners() {
+            // Lock/Unlock button
+            document.getElementById('lockBtn').addEventListener('click', () => {
+                if (authManager.isUnlocked()) {
+                    authManager.lock();
+                    switchModule('dashboard');
+                } else {
+                    openModal('modalPassword');
+                }
+            });
+            
+            // Password submission
+            document.getElementById('btnSubmitPassword').addEventListener('click', async () => {
+                const password = document.getElementById('inputAdminPassword').value;
+                const isValid = await authManager.verify(password);
+                
+                if (isValid) {
+                    authManager.unlock();
+                    closeModal('modalPassword');
+                    document.getElementById('inputAdminPassword').value = '';
+                } else {
+                    showToast('Invalid password!', 'error');
+                    document.getElementById('inputAdminPassword').classList.add('shake');
+                    setTimeout(() => {
+                        document.getElementById('inputAdminPassword').classList.remove('shake');
+                    }, 500);
+                }
+            });
+            
+            // Navigation links
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (!link.classList.contains('locked')) {
+                        const module = link.dataset.module;
+                        switchModule(module);
+                        
+                        // Render appropriate content
+                        if (module === 'rates') {
+                            rateCardRenderer.renderAllTabs();
+                        }
+                    }
+                });
+            });
+            
+            // Stage selector
+            document.querySelectorAll('.stage-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const stage = parseInt(btn.dataset.stage);
+                    costingRenderer.setStage(stage);
+                });
+            });
+            
+            // Costing product selector
+            document.getElementById('costingProductSelect').addEventListener('change', (e) => {
+                if (e.target.value) {
+                    costingRenderer.viewProduct(e.target.value);
+                }
+            });
+            
+            // Tab switching
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tabId = btn.dataset.tab;
+                    
+                    // Update tab buttons
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    // Update tab content
+                    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                    document.getElementById(tabId).classList.add('active');
+                });
+            });
+            
+            // Add Product button
+            document.getElementById('btnAddProduct').addEventListener('click', () => {
+                if (authManager.isUnlocked()) {
+                    openModal('modalProduct');
+                }
+            });
+            
+            // Save Product button
+            document.getElementById('btnSaveProduct').addEventListener('click', () => {
+                const name = document.getElementById('inputProductName').value;
+                const category = document.getElementById('inputProductCategory').value;
+                const flow = document.getElementById('inputProductFlow').value;
+                const target = parseFloat(document.getElementById('inputProductTarget').value);
+                
+                if (!name || !target) {
+                    showToast('Please fill all required fields', 'error');
+                    return;
+                }
+                
+                const products = dataStore.get('products') || [];
+                const newProduct = {
+                    id: 'prod' + Date.now(),
+                    code: `ASK-PROD-${String(products.length + 1).padStart(3, '0')}`,
+                    name,
+                    category,
+                    flow,
+                    targetPrice: calculator.toPaise(target),
+                    status: 'Active',
+                    createdDate: new Date().toISOString()
+                };
+                
+                products.push(newProduct);
+                dataStore.set('products', products);
+                
+                closeModal('modalProduct');
+                dashboardRenderer.render();
+                costingRenderer.renderProductSelector();
+                showToast('Product added successfully!', 'success');
+                
+                // Clear form
+                document.getElementById('inputProductName').value = '';
+                document.getElementById('inputProductTarget').value = '';
+            });
+            
+            // Add RM button
+            document.getElementById('btnAddRM').addEventListener('click', () => {
+                openModal('modalRM');
+            });
+            
+            // Save RM button
+            document.getElementById('btnSaveRM').addEventListener('click', () => {
+                const material = document.getElementById('inputRMMaterial').value;
+                const grade = document.getElementById('inputRMGrade').value;
+                const unit = document.getElementById('inputRMUnit').value;
+                const rate = parseFloat(document.getElementById('inputRMRate').value);
+                const supplier = document.getElementById('inputRMSupplier').value;
+                
+                if (!material || !rate) {
+                    showToast('Please fill all required fields', 'error');
+                    return;
+                }
+                
+                const materials = dataStore.get('masterRM') || [];
+                materials.push({
+                    id: 'rm' + Date.now(),
+                    material,
+                    grade,
+                    unit,
+                    rate,
+                    supplier
+                });
+                
+                dataStore.set('masterRM', materials);
+                rateCardRenderer.renderRMTab();
+                closeModal('modalRM');
+                showToast('Raw material added successfully!', 'success');
+                
+                // Clear form
+                document.getElementById('inputRMMaterial').value = '';
+                document.getElementById('inputRMGrade').value = '';
+                document.getElementById('inputRMRate').value = '';
+                document.getElementById('inputRMSupplier').value = '';
+            });
+            
+            // Add Process button
+            document.getElementById('btnAddProcess').addEventListener('click', () => {
+                openModal('modalProcess');
+            });
+            
+            // Save Process button
+            document.getElementById('btnSaveProcess').addEventListener('click', () => {
+                const process = document.getElementById('inputProcessName').value;
+                const vendor = document.getElementById('inputProcessVendor').value;
+                const method = document.getElementById('inputProcessMethod').value;
+                const rate = parseFloat(document.getElementById('inputProcessRate').value);
+                const minCharge = parseFloat(document.getElementById('inputProcessMinCharge').value) || 0;
+                const active = document.getElementById('inputProcessActive').checked;
+                
+                if (!process || !vendor || !rate) {
+                    showToast('Please fill all required fields', 'error');
+                    return;
+                }
+                
+                const processes = dataStore.get('masterProcess') || [];
+                processes.push({
+                    id: 'p' + Date.now(),
+                    process,
+                    vendor,
+                    method,
+                    rate,
+                    minCharge,
+                    active
+                });
+                
+                dataStore.set('masterProcess', processes);
+                rateCardRenderer.renderProcessTab();
+                closeModal('modalProcess');
+                showToast('Process rate added successfully!', 'success');
+                
+                // Clear form
+                document.getElementById('inputProcessName').value = '';
+                document.getElementById('inputProcessVendor').value = '';
+                document.getElementById('inputProcessRate').value = '';
+                document.getElementById('inputProcessMinCharge').value = '0';
+            });
+            
+            // Add Mold button
+            document.getElementById('btnAddMold').addEventListener('click', () => {
+                openModal('modalMold');
+            });
+            
+            // Save Mold button
+            document.getElementById('btnSaveMold').addEventListener('click', () => {
+                const name = document.getElementById('inputMoldName').value;
+                const totalCost = parseFloat(document.getElementById('inputMoldCost').value);
+                const lifeUnits = parseInt(document.getElementById('inputMoldLife').value);
+                const unitsMade = parseInt(document.getElementById('inputMoldUnitsMade').value) || 0;
+                
+                if (!name || !totalCost || !lifeUnits) {
+                    showToast('Please fill all required fields', 'error');
+                    return;
+                }
+                
+                const molds = dataStore.get('masterMolds') || [];
+                molds.push({
+                    id: 'm' + Date.now(),
+                    name,
+                    totalCost,
+                    lifeUnits,
+                    unitsMade
+                });
+                
+                dataStore.set('masterMolds', molds);
+                rateCardRenderer.renderMoldTab();
+                closeModal('modalMold');
+                showToast('Mold added successfully!', 'success');
+                
+                // Clear form
+                document.getElementById('inputMoldName').value = '';
+                document.getElementById('inputMoldCost').value = '';
+                document.getElementById('inputMoldLife').value = '';
+                document.getElementById('inputMoldUnitsMade').value = '0';
+            });
+            
+            // Add Design button
+            document.getElementById('btnAddDesign').addEventListener('click', () => {
+                openModal('modalDesign');
+            });
+            
+            // Save Design button
+            document.getElementById('btnSaveDesign').addEventListener('click', () => {
+                const name = document.getElementById('inputDesignName').value;
+                const totalCost = parseFloat(document.getElementById('inputDesignCost').value);
+                const lifeUnits = parseInt(document.getElementById('inputDesignLife').value);
+                const unitsMade = parseInt(document.getElementById('inputDesignUnitsMade').value) || 0;
+                
+                if (!name || !totalCost || !lifeUnits) {
+                    showToast('Please fill all required fields', 'error');
+                    return;
+                }
+                
+                const designs = dataStore.get('masterDesign') || [];
+                designs.push({
+                    id: 'd' + Date.now(),
+                    name,
+                    totalCost,
+                    lifeUnits,
+                    unitsMade
+                });
+                
+                dataStore.set('masterDesign', designs);
+                rateCardRenderer.renderDesignTab();
+                closeModal('modalDesign');
+                showToast('Design cost added successfully!', 'success');
+                
+                // Clear form
+                document.getElementById('inputDesignName').value = '';
+                document.getElementById('inputDesignCost').value = '';
+                document.getElementById('inputDesignLife').value = '';
+                document.getElementById('inputDesignUnitsMade').value = '0';
+            });
+            
+            // Save Rate Card button
+            document.getElementById('btnSaveRates').addEventListener('click', () => {
+                // Save overhead settings
+                const overheadSettings = {
+                    factoryOH: parseFloat(document.getElementById('inputFactoryOH').value),
+                    adminOH: parseFloat(document.getElementById('inputAdminOH').value),
+                    rdOH: parseFloat(document.getElementById('inputRDOH').value),
+                    qualityBuf: parseFloat(document.getElementById('inputQualityBuf').value),
+                    profitMargin: parseFloat(document.getElementById('inputProfitMargin').value),
+                    gstRate: parseInt(document.getElementById('inputGSTRate').value),
+                    transportMode: document.getElementById('inputTransportMode').value,
+                    transportValue: parseFloat(document.getElementById('inputTransportValue').value)
+                };
+                dataStore.set('masterOverhead', overheadSettings);
+                
+                // Save company settings
+                const settings = {
+                    companyName: document.getElementById('inputCompanyName').value,
+                    address: document.getElementById('inputCompanyAddress').value,
+                    gstin: document.getElementById('inputCompanyGSTIN').value,
+                    fiscalYear: document.getElementById('inputFiscalYear').value
+                };
+                dataStore.set('settings', settings);
+                
+                showToast('Rate card saved successfully!', 'success');
+            });
+            
+            // Export JSON button
+            document.getElementById('btnExportJSON').addEventListener('click', () => {
+                const allData = {
+                    settings: dataStore.get('settings'),
+                    masterRM: dataStore.get('masterRM'),
+                    masterProcess: dataStore.get('masterProcess'),
+                    masterOverhead: dataStore.get('masterOverhead'),
+                    masterMolds: dataStore.get('masterMolds'),
+                    masterDesign: dataStore.get('masterDesign'),
+                    products: dataStore.get('products'),
+                    boms: dataStore.get('boms'),
+                    costings: dataStore.get('costings'),
+                    challans: dataStore.get('challans')
+                };
+                
+                const dataStr = JSON.stringify(allData, null, 2);
+                const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(dataBlob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `costwise-backup-${new Date().toISOString().split('T')[0]}.json`;
+                link.click();
+                URL.revokeObjectURL(url);
+                
+                showToast('Data exported successfully!', 'success');
+            });
+        }
+        
+        // ============================================
+        // PART 11: GLOBAL HELPER FUNCTIONS
+        // ============================================
+        
+        function viewProductCosting(productId) {
+            switchModule('costing');
+            setTimeout(() => {
+                costingRenderer.viewProduct(productId);
+            }, 100);
+        }
+        
+        function editRM(id) {
+            // TODO: Implement edit functionality
+            showToast('Edit functionality coming soon!', 'info');
+        }
+        
+        function deleteRM(id) {
+            if (confirm('Are you sure you want to delete this raw material?')) {
+                const materials = dataStore.get('masterRM') || [];
+                const filtered = materials.filter(rm => rm.id !== id);
+                dataStore.set('masterRM', filtered);
+                rateCardRenderer.renderRMTab();
+                showToast('Raw material deleted', 'success');
+            }
+        }
+        
+        function editProcess(id) {
+            showToast('Edit functionality coming soon!', 'info');
+        }
+        
+        function deleteProcess(id) {
+            if (confirm('Are you sure you want to delete this process?')) {
+                const processes = dataStore.get('masterProcess') || [];
+                const filtered = processes.filter(p => p.id !== id);
+                dataStore.set('masterProcess', filtered);
+                rateCardRenderer.renderProcessTab();
+                showToast('Process deleted', 'success');
+            }
+        }
+        
+        function editMold(id) {
+            showToast('Edit functionality coming soon!', 'info');
+        }
+        
+        function deleteMold(id) {
+            if (confirm('Are you sure you want to delete this mold?')) {
+                const molds = dataStore.get('masterMolds') || [];
+                const filtered = molds.filter(m => m.id !== id);
+                dataStore.set('masterMolds', filtered);
+                rateCardRenderer.renderMoldTab();
+                showToast('Mold deleted', 'success');
+            }
+        }
+        
+        function editDesign(id) {
+            showToast('Edit functionality coming soon!', 'info');
+        }
+        
+        function deleteDesign(id) {
+            if (confirm('Are you sure you want to delete this design cost?')) {
+                const designs = dataStore.get('masterDesign') || [];
+                const filtered = designs.filter(d => d.id !== id);
+                dataStore.set('masterDesign', filtered);
+                rateCardRenderer.renderDesignTab();
+                showToast('Design cost deleted', 'success');
+            }
+        }
+        
+        // ============================================
+        // PART 12: START APPLICATION
+        // ============================================
+        
+        // Wait for DOM to load
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initialize);
+        } else {
+            initialize();
+        }
+    </script>
+</body>
+</html>
