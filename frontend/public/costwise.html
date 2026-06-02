@@ -1715,7 +1715,11 @@
                             <label>Change Admin Password</label>
                             <input type="password" id="inputNewPassword" placeholder="Leave blank to keep current">
                         </div>
-                        <div class="flex gap-1">
+                        <div class="flex gap-1 flex-wrap">
+                            <button class="btn btn-primary" id="btnDownloadApp">
+                                <i data-lucide="download-cloud"></i>
+                                Download App (Offline HTML)
+                            </button>
                             <button class="btn btn-primary" id="btnExportJSON">
                                 <i data-lucide="download"></i>
                                 Export All Data (JSON)
@@ -1725,6 +1729,9 @@
                                 Import Data
                             </button>
                         </div>
+                        <small class="text-muted" style="display: block; margin-top: 0.5rem;">
+                            💡 <strong>Download App</strong>: Saves the entire CostWise Pro app as a single HTML file. Open it directly by double-clicking — no internet or server required. Your data stays in the browser you use to open it.
+                        </small>
                     </div>
                 </div>
             </div>
@@ -4066,6 +4073,32 @@
                 URL.revokeObjectURL(url);
                 
                 showToast('Data exported successfully!', 'success');
+            });
+            
+            // Download App as standalone HTML
+            document.getElementById('btnDownloadApp').addEventListener('click', async () => {
+                try {
+                    showToast('Preparing download...', 'info');
+                    
+                    // Fetch the current HTML file
+                    const response = await fetch(window.location.href);
+                    const html = await response.text();
+                    
+                    const blob = new Blob([html], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `CostWise-Pro-${new Date().toISOString().split('T')[0]}.html`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                    
+                    showToast('App downloaded! Double-click the HTML file to open offline.', 'success');
+                } catch (error) {
+                    console.error('Download failed:', error);
+                    showToast('Download failed. Try Ctrl+S to save the page manually.', 'error');
+                }
             });
         }
         
