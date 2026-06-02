@@ -813,6 +813,142 @@
         }
         
         /* ============================================
+           PART 14b: BOM BUILDER
+           ============================================ */
+        .bom-table {
+            font-size: 0.875rem;
+        }
+        
+        .bom-table input, .bom-table select {
+            padding: 0.375rem 0.5rem;
+            font-size: 0.875rem;
+            margin: 0;
+        }
+        
+        .bom-table td {
+            padding: 0.5rem;
+            vertical-align: middle;
+        }
+        
+        .bom-section-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--spacing-md);
+            background: var(--surface-2);
+            border-top: 1px solid var(--border);
+            margin-top: var(--spacing-sm);
+            border-radius: var(--radius-md);
+            font-weight: 600;
+        }
+        
+        .bom-section-total .amount-cell {
+            font-size: 1.125rem;
+        }
+        
+        .btn-sm {
+            padding: var(--spacing-xs) var(--spacing-sm);
+            font-size: 0.75rem;
+        }
+        
+        .btn-icon {
+            padding: var(--spacing-xs);
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 200ms ease;
+            display: inline-flex;
+            align-items: center;
+            border-radius: var(--radius-sm);
+        }
+        
+        .btn-icon:hover {
+            color: var(--danger);
+            background: rgba(220, 38, 38, 0.1);
+        }
+        
+        .vendor-stage {
+            background: var(--surface-2);
+            border: 2px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+            position: relative;
+        }
+        
+        .vendor-stage:hover {
+            border-color: var(--accent-blue);
+        }
+        
+        .vendor-stage-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing-md);
+            padding-bottom: var(--spacing-md);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .vendor-stage-title {
+            font-family: var(--font-header);
+            font-size: 1.25rem;
+            color: var(--accent-gold);
+        }
+        
+        .vendor-stage-weights {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: var(--spacing-md);
+            margin-bottom: var(--spacing-md);
+            padding: var(--spacing-md);
+            background: var(--surface);
+            border-radius: var(--radius-md);
+        }
+        
+        .vendor-stage-weights .form-group {
+            margin-bottom: 0;
+        }
+        
+        .vendor-loss-info {
+            font-family: var(--font-mono);
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            text-align: center;
+            padding: var(--spacing-sm);
+        }
+        
+        .vendor-subsection {
+            margin-top: var(--spacing-md);
+        }
+        
+        .vendor-subsection-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: var(--spacing-sm);
+        }
+        
+        .vendor-stage-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: var(--spacing-md);
+            padding-top: var(--spacing-md);
+            border-top: 2px solid var(--border);
+        }
+        
+        .stage-arrow {
+            text-align: center;
+            font-size: 2rem;
+            color: var(--accent-blue);
+            margin: -0.5rem 0;
+            opacity: 0.5;
+        }
+        
+        /* ============================================
            PART 15: FILTER & SEARCH
            ============================================ */
         .filter-bar {
@@ -1038,11 +1174,364 @@
         
         <!-- MODULE 3: BOM BUILDER -->
         <div class="module" id="moduleBom">
-            <div class="card">
+            <div class="card mb-2">
                 <div class="card-header">
                     <h2 class="card-title">BoM Builder</h2>
+                    <div class="flex gap-1">
+                        <button class="btn btn-secondary" id="btnBomSelectProduct">
+                            <i data-lucide="package"></i>
+                            Select Product
+                        </button>
+                        <button class="btn btn-primary" id="btnBomSave" disabled>
+                            <i data-lucide="save"></i>
+                            Save BoM
+                        </button>
+                    </div>
                 </div>
-                <p class="text-muted">BoM Builder module - Under construction</p>
+                <div class="form-group">
+                    <label>Product</label>
+                    <select id="bomProductSelect">
+                        <option value="">Select a product to build BoM...</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div id="bomEditor" class="hidden">
+                <!-- Product Info Banner -->
+                <div class="card mb-2" id="bomProductBanner">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <div class="text-muted" style="font-size: 0.75rem;">Editing BoM for</div>
+                            <h3 style="font-family: var(--font-header); font-size: 1.5rem; margin-top: 0.25rem;" id="bomProductName">—</h3>
+                            <div class="flex gap-1 mt-1">
+                                <span class="badge" id="bomProductFlow">—</span>
+                                <span class="badge" style="background: rgba(100,116,139,0.2); color: var(--text-muted);" id="bomProductCategory">—</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-muted" style="font-size: 0.75rem;">Target Price</div>
+                            <div style="font-family: var(--font-mono); font-size: 1.25rem; color: var(--accent-teal);" id="bomTargetPrice">—</div>
+                            <div class="text-muted" style="font-size: 0.75rem; margin-top: 0.5rem;">Stage 1 Cost</div>
+                            <div style="font-family: var(--font-mono); font-size: 1.25rem; color: var(--accent-gold);" id="bomCalculatedCost">₹0.00</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- FLAT BOM (Flow A, C, D) -->
+                <div id="bomFlatView">
+                    <!-- Raw Materials Section -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--accent-blue);">●</span> Raw Materials
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('rm')">
+                                <i data-lucide="plus"></i>
+                                Add Material
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Material</th>
+                                        <th>Quantity</th>
+                                        <th>Unit</th>
+                                        <th>Rate (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomRowsRM"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomTotalRM">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Processes Section -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--accent-gold);">●</span> Processes
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('process')">
+                                <i data-lucide="plus"></i>
+                                Add Process
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Process</th>
+                                        <th>Vendor / Method</th>
+                                        <th>Parameter</th>
+                                        <th>Rate (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomRowsProcess"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomTotalProcess">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Bought-out Section -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--accent-teal);">●</span> Bought-out Parts
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('boughtout')">
+                                <i data-lucide="plus"></i>
+                                Add Part
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Part Name</th>
+                                        <th>Specification</th>
+                                        <th>Qty</th>
+                                        <th>Unit Price (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomRowsBoughtout"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomTotalBoughtout">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Labour Section -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: #a855f7;">●</span> Labour (ASK Workshop)
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('labour')">
+                                <i data-lucide="plus"></i>
+                                Add Labour
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Operation</th>
+                                        <th>Qty/Hours</th>
+                                        <th>Basis</th>
+                                        <th>Rate (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomRowsLabour"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomTotalLabour">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Packing Section -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--danger);">●</span> Packing
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('packing')">
+                                <i data-lucide="plus"></i>
+                                Add Item
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Qty</th>
+                                        <th>Unit</th>
+                                        <th>Rate (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomRowsPacking"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomTotalPacking">₹0.00</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- FLOW B - VENDOR CHAIN BUILDER -->
+                <div id="bomChainView" class="hidden">
+                    <!-- Initial RM Section -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--accent-blue);">●</span> Raw Materials (Issued by ASK)
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('rm')">
+                                <i data-lucide="plus"></i>
+                                Add Material
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Material</th>
+                                        <th>Quantity</th>
+                                        <th>Unit</th>
+                                        <th>Rate (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomChainRowsRM"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>RM Subtotal:</span>
+                            <span class="amount-cell" id="bomChainTotalRM">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Vendor Stages -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--accent-gold);">⛓</span> Vendor Processing Chain
+                            </h3>
+                            <button class="btn btn-primary" onclick="addVendorStage()">
+                                <i data-lucide="plus"></i>
+                                Add Vendor Stage
+                            </button>
+                        </div>
+                        <div id="vendorStagesContainer">
+                            <p class="text-muted text-center" style="padding: 2rem;">No vendor stages yet. Click "Add Vendor Stage" to start building the chain.</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Final In-House Operations (Bought-out, Labour, Packing) -->
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--accent-teal);">●</span> Bought-out Parts (ASK)
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('boughtout')">
+                                <i data-lucide="plus"></i>
+                                Add Part
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Part Name</th>
+                                        <th>Specification</th>
+                                        <th>Qty</th>
+                                        <th>Unit Price (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomChainRowsBoughtout"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomChainTotalBoughtout">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: #a855f7;">●</span> ASK Labour
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('labour')">
+                                <i data-lucide="plus"></i>
+                                Add Labour
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Operation</th>
+                                        <th>Qty/Hours</th>
+                                        <th>Basis</th>
+                                        <th>Rate (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomChainRowsLabour"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomChainTotalLabour">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-2">
+                        <div class="card-header">
+                            <h3 style="font-family: var(--font-header); font-size: 1.125rem;">
+                                <span style="color: var(--danger);">●</span> Packing
+                            </h3>
+                            <button class="btn btn-primary btn-sm" onclick="addBomRow('packing')">
+                                <i data-lucide="plus"></i>
+                                Add Item
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Qty</th>
+                                        <th>Unit</th>
+                                        <th>Rate (₹)</th>
+                                        <th class="text-right">Amount</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomChainRowsPacking"></tbody>
+                            </table>
+                        </div>
+                        <div class="bom-section-total">
+                            <span>Subtotal:</span>
+                            <span class="amount-cell" id="bomChainTotalPacking">₹0.00</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Grand Total Footer -->
+                <div class="card" style="position: sticky; bottom: 0; background: var(--surface-2); border: 2px solid var(--accent-gold);">
+                    <div class="flex justify-between items-center">
+                        <h3 style="font-family: var(--font-header); font-size: 1.5rem; color: var(--accent-gold);">STAGE 1 TOTAL (Base Mfg Cost)</h3>
+                        <div style="font-family: var(--font-mono); font-size: 1.75rem; color: var(--success);" id="bomGrandTotal">₹0.00</div>
+                    </div>
+                </div>
             </div>
         </div>
         
@@ -2272,14 +2761,24 @@
             }
             
             renderCostingTable() {
-                // For MVP, show simplified costing
+                // Use real BoM data if available, otherwise show target price as estimate
                 const product = (this.dataStore.get('products') || []).find(p => p.id === this.currentProductId);
                 if (!product) return;
                 
                 const overheadSettings = this.dataStore.get('masterOverhead') || {};
+                const boms = this.dataStore.get('boms') || {};
+                const productBom = boms[this.currentProductId];
                 
-                // Simplified calculation for demo
-                const stage1 = product.targetPrice; // Using target as base for demo
+                // Use saved BoM cost if available, otherwise fall back to target price
+                let stage1, costSource;
+                if (productBom && productBom.stage1Cost && productBom.stage1Cost > 0) {
+                    stage1 = productBom.stage1Cost;
+                    costSource = 'BoM';
+                } else {
+                    stage1 = product.targetPrice;
+                    costSource = 'Target (no BoM saved)';
+                }
+                
                 const moldCost = this.calculator.toPaise(100); // Placeholder
                 const stage2 = stage1 + moldCost;
                 const designCost = this.calculator.toPaise(150); // Placeholder
@@ -2298,6 +2797,11 @@
                 
                 const container = document.getElementById('costingTableContainer');
                 container.innerHTML = `
+                    <div style="padding: 0.5rem 1rem; background: ${costSource === 'BoM' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)'}; border-left: 3px solid ${costSource === 'BoM' ? 'var(--success)' : 'var(--warning)'}; border-radius: var(--radius-sm); margin-bottom: 1rem; font-size: 0.875rem;">
+                        <i data-lucide="info" style="display: inline; width: 14px; height: 14px;"></i>
+                        Cost source: <strong>${costSource}</strong>
+                        ${costSource !== 'BoM' ? ' — <a href="#" onclick="switchModule(\'bom\'); bomRenderer.renderProductSelector(); document.getElementById(\'bomProductSelect\').value=\'' + this.currentProductId + '\'; bomRenderer.loadProduct(\'' + this.currentProductId + '\'); return false;" style="color: var(--accent-blue);">Build BoM →</a>' : ''}
+                    </div>
                     <div class="table-wrapper">
                         <table>
                             <thead>
@@ -2426,6 +2930,632 @@
         }
         
         // ============================================
+        // PART 7b: BOM BUILDER RENDERER
+        // ============================================
+        
+        class BoMRenderer {
+            constructor(dataStore, calculator) {
+                this.dataStore = dataStore;
+                this.calculator = calculator;
+                this.currentProductId = null;
+                this.currentBom = null;
+            }
+            
+            createEmptyBom() {
+                return {
+                    rm: [],
+                    process: [],
+                    boughtout: [],
+                    labour: [],
+                    packing: [],
+                    chainStages: []
+                };
+            }
+            
+            renderProductSelector() {
+                const products = this.dataStore.get('products') || [];
+                const select = document.getElementById('bomProductSelect');
+                select.innerHTML = '<option value="">Select a product to build BoM...</option>' +
+                    products.map(p => `<option value="${p.id}">${p.name} (Flow ${p.flow})</option>`).join('');
+            }
+            
+            loadProduct(productId) {
+                if (!productId) {
+                    document.getElementById('bomEditor').classList.add('hidden');
+                    return;
+                }
+                
+                const product = (this.dataStore.get('products') || []).find(p => p.id === productId);
+                if (!product) return;
+                
+                this.currentProductId = productId;
+                
+                // Load existing BoM or create new
+                const boms = this.dataStore.get('boms') || {};
+                this.currentBom = boms[productId] || this.createEmptyBom();
+                
+                // Show editor
+                document.getElementById('bomEditor').classList.remove('hidden');
+                document.getElementById('btnBomSave').disabled = false;
+                
+                // Update product banner
+                document.getElementById('bomProductName').textContent = product.name;
+                const flowBadge = document.getElementById('bomProductFlow');
+                flowBadge.textContent = `Flow ${product.flow}`;
+                flowBadge.className = `badge badge-flow-${product.flow.toLowerCase()}`;
+                document.getElementById('bomProductCategory').textContent = product.category;
+                document.getElementById('bomTargetPrice').textContent = this.calculator.formatINR(product.targetPrice);
+                
+                // Show appropriate view based on flow
+                if (product.flow === 'B') {
+                    document.getElementById('bomFlatView').classList.add('hidden');
+                    document.getElementById('bomChainView').classList.remove('hidden');
+                } else {
+                    document.getElementById('bomFlatView').classList.remove('hidden');
+                    document.getElementById('bomChainView').classList.add('hidden');
+                }
+                
+                this.renderAllRows();
+                this.recalculate();
+            }
+            
+            renderAllRows() {
+                const product = (this.dataStore.get('products') || []).find(p => p.id === this.currentProductId);
+                const isFlowB = product && product.flow === 'B';
+                
+                if (isFlowB) {
+                    this.renderRows('rm', 'bomChainRowsRM');
+                    this.renderRows('boughtout', 'bomChainRowsBoughtout');
+                    this.renderRows('labour', 'bomChainRowsLabour');
+                    this.renderRows('packing', 'bomChainRowsPacking');
+                    this.renderVendorStages();
+                } else {
+                    this.renderRows('rm', 'bomRowsRM');
+                    this.renderRows('process', 'bomRowsProcess');
+                    this.renderRows('boughtout', 'bomRowsBoughtout');
+                    this.renderRows('labour', 'bomRowsLabour');
+                    this.renderRows('packing', 'bomRowsPacking');
+                }
+                
+                lucide.createIcons();
+            }
+            
+            renderRows(type, tbodyId) {
+                const tbody = document.getElementById(tbodyId);
+                if (!tbody) return;
+                
+                const rows = this.currentBom[type] || [];
+                
+                if (rows.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-muted text-center" style="padding: 1rem;">No items added yet. Click "Add" to begin.</td></tr>`;
+                    return;
+                }
+                
+                tbody.innerHTML = rows.map((row, idx) => this.renderRow(type, row, idx)).join('');
+            }
+            
+            renderRow(type, row, idx) {
+                if (type === 'rm') return this.renderRMRow(row, idx);
+                if (type === 'process') return this.renderProcessRow(row, idx);
+                if (type === 'boughtout') return this.renderBoughtoutRow(row, idx);
+                if (type === 'labour') return this.renderLabourRow(row, idx);
+                if (type === 'packing') return this.renderPackingRow(row, idx);
+                return '';
+            }
+            
+            renderRMRow(row, idx) {
+                const materials = this.dataStore.get('masterRM') || [];
+                const amount = (row.qty || 0) * (row.rate || 0);
+                const options = materials.map(m => `<option value="${m.id}" ${row.materialId === m.id ? 'selected' : ''}>${m.material} (${m.grade})</option>`).join('');
+                
+                return `
+                    <tr data-idx="${idx}">
+                        <td>
+                            <select onchange="bomRenderer.updateRow('rm', ${idx}, 'materialId', this.value)">
+                                <option value="">Select material...</option>
+                                ${options}
+                            </select>
+                        </td>
+                        <td><input type="number" step="0.01" value="${row.qty || ''}" onchange="bomRenderer.updateRow('rm', ${idx}, 'qty', parseFloat(this.value) || 0)"></td>
+                        <td><span class="text-muted">${row.unit || '—'}</span></td>
+                        <td><span class="amount-cell">${row.rate ? this.calculator.formatINR(this.calculator.toPaise(row.rate)) : '—'}</span></td>
+                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(amount))}</td>
+                        <td><button class="btn-icon" onclick="bomRenderer.deleteRow('rm', ${idx})"><i data-lucide="trash-2"></i></button></td>
+                    </tr>
+                `;
+            }
+            
+            renderProcessRow(row, idx) {
+                const processes = this.dataStore.get('masterProcess') || [];
+                const amount = this.calculatorRowProcess(row);
+                
+                // Group processes by name for vendor selection
+                const processGroups = {};
+                processes.forEach(p => {
+                    if (!processGroups[p.process]) processGroups[p.process] = [];
+                    processGroups[p.process].push(p);
+                });
+                
+                const processOptions = Object.keys(processGroups).map(name => 
+                    `<option value="${name}" ${row.processName === name ? 'selected' : ''}>${name}</option>`
+                ).join('');
+                
+                // Vendor options for selected process
+                const vendorOptions = (processGroups[row.processName] || []).map(p => 
+                    `<option value="${p.id}" ${row.processId === p.id ? 'selected' : ''}>${p.vendor} (${this.getMethodLabel(p.method)} @ ₹${p.rate})</option>`
+                ).join('');
+                
+                return `
+                    <tr data-idx="${idx}">
+                        <td>
+                            <select onchange="bomRenderer.updateRow('process', ${idx}, 'processName', this.value)">
+                                <option value="">Select process...</option>
+                                ${processOptions}
+                            </select>
+                        </td>
+                        <td>
+                            <select onchange="bomRenderer.updateRow('process', ${idx}, 'processId', this.value)" ${!row.processName ? 'disabled' : ''}>
+                                <option value="">Select vendor...</option>
+                                ${vendorOptions}
+                            </select>
+                        </td>
+                        <td><input type="number" step="0.01" value="${row.param || ''}" placeholder="Qty/Wt/Hrs" onchange="bomRenderer.updateRow('process', ${idx}, 'param', parseFloat(this.value) || 0)" ${row.method === 'lumpsum' ? 'disabled' : ''}></td>
+                        <td><span class="amount-cell">${row.rate ? this.calculator.formatINR(this.calculator.toPaise(row.rate)) : '—'}</span></td>
+                        <td class="amount-cell">${this.calculator.formatINR(amount)}</td>
+                        <td><button class="btn-icon" onclick="bomRenderer.deleteRow('process', ${idx})"><i data-lucide="trash-2"></i></button></td>
+                    </tr>
+                `;
+            }
+            
+            renderBoughtoutRow(row, idx) {
+                const amount = (row.qty || 0) * (row.rate || 0);
+                return `
+                    <tr data-idx="${idx}">
+                        <td><input type="text" value="${row.name || ''}" placeholder="Part name" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'name', this.value)"></td>
+                        <td><input type="text" value="${row.spec || ''}" placeholder="Specification" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'spec', this.value)"></td>
+                        <td><input type="number" step="0.01" value="${row.qty || ''}" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'qty', parseFloat(this.value) || 0)"></td>
+                        <td><input type="number" step="0.01" value="${row.rate || ''}" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'rate', parseFloat(this.value) || 0)"></td>
+                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(amount))}</td>
+                        <td><button class="btn-icon" onclick="bomRenderer.deleteRow('boughtout', ${idx})"><i data-lucide="trash-2"></i></button></td>
+                    </tr>
+                `;
+            }
+            
+            renderLabourRow(row, idx) {
+                const amount = (row.qty || 0) * (row.rate || 0);
+                return `
+                    <tr data-idx="${idx}">
+                        <td><input type="text" value="${row.operation || ''}" placeholder="Operation" onchange="bomRenderer.updateRow('labour', ${idx}, 'operation', this.value)"></td>
+                        <td><input type="number" step="0.01" value="${row.qty || ''}" onchange="bomRenderer.updateRow('labour', ${idx}, 'qty', parseFloat(this.value) || 0)"></td>
+                        <td>
+                            <select onchange="bomRenderer.updateRow('labour', ${idx}, 'basis', this.value)">
+                                <option value="hours" ${row.basis === 'hours' ? 'selected' : ''}>Hours</option>
+                                <option value="units" ${row.basis === 'units' ? 'selected' : ''}>Units</option>
+                            </select>
+                        </td>
+                        <td><input type="number" step="0.01" value="${row.rate || ''}" onchange="bomRenderer.updateRow('labour', ${idx}, 'rate', parseFloat(this.value) || 0)"></td>
+                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(amount))}</td>
+                        <td><button class="btn-icon" onclick="bomRenderer.deleteRow('labour', ${idx})"><i data-lucide="trash-2"></i></button></td>
+                    </tr>
+                `;
+            }
+            
+            renderPackingRow(row, idx) {
+                const amount = (row.qty || 0) * (row.rate || 0);
+                return `
+                    <tr data-idx="${idx}">
+                        <td><input type="text" value="${row.item || ''}" placeholder="Item" onchange="bomRenderer.updateRow('packing', ${idx}, 'item', this.value)"></td>
+                        <td><input type="number" step="0.01" value="${row.qty || ''}" onchange="bomRenderer.updateRow('packing', ${idx}, 'qty', parseFloat(this.value) || 0)"></td>
+                        <td>
+                            <select onchange="bomRenderer.updateRow('packing', ${idx}, 'unit', this.value)">
+                                <option value="Nos" ${row.unit === 'Nos' ? 'selected' : ''}>Nos</option>
+                                <option value="Kg" ${row.unit === 'Kg' ? 'selected' : ''}>Kg</option>
+                                <option value="Roll" ${row.unit === 'Roll' ? 'selected' : ''}>Roll</option>
+                                <option value="Sqm" ${row.unit === 'Sqm' ? 'selected' : ''}>Sqm</option>
+                            </select>
+                        </td>
+                        <td><input type="number" step="0.01" value="${row.rate || ''}" onchange="bomRenderer.updateRow('packing', ${idx}, 'rate', parseFloat(this.value) || 0)"></td>
+                        <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(amount))}</td>
+                        <td><button class="btn-icon" onclick="bomRenderer.deleteRow('packing', ${idx})"><i data-lucide="trash-2"></i></button></td>
+                    </tr>
+                `;
+            }
+            
+            renderVendorStages() {
+                const container = document.getElementById('vendorStagesContainer');
+                const stages = this.currentBom.chainStages || [];
+                
+                if (stages.length === 0) {
+                    container.innerHTML = '<p class="text-muted text-center" style="padding: 2rem;">No vendor stages yet. Click "Add Vendor Stage" to start building the chain.</p>';
+                    return;
+                }
+                
+                container.innerHTML = stages.map((stage, idx) => this.renderVendorStage(stage, idx)).join(
+                    '<div class="stage-arrow">▼</div>'
+                );
+                
+                lucide.createIcons();
+            }
+            
+            renderVendorStage(stage, idx) {
+                const loss = (stage.inputWeight || 0) - (stage.outputWeight || 0);
+                const lossPct = stage.inputWeight > 0 ? ((loss / stage.inputWeight) * 100).toFixed(1) : 0;
+                
+                let stageTotal = 0;
+                
+                // Calculate consumables total
+                const consumablesTotal = (stage.consumables || []).reduce((sum, c) => sum + (c.qty || 0) * (c.rate || 0), 0);
+                stageTotal += consumablesTotal;
+                
+                // Calculate processes total
+                const processesTotal = (stage.processes || []).reduce((sum, p) => sum + this.calculator.toRupees(this.calculatorRowProcess(p, stage)), 0);
+                stageTotal += processesTotal;
+                
+                const processes = this.dataStore.get('masterProcess') || [];
+                const processGroups = {};
+                processes.forEach(p => {
+                    if (!processGroups[p.process]) processGroups[p.process] = [];
+                    processGroups[p.process].push(p);
+                });
+                
+                const consumablesHTML = (stage.consumables || []).map((c, cIdx) => {
+                    const cAmount = (c.qty || 0) * (c.rate || 0);
+                    const materials = this.dataStore.get('masterRM') || [];
+                    const materialOpts = materials.map(m => `<option value="${m.id}" ${c.materialId === m.id ? 'selected' : ''}>${m.material}</option>`).join('');
+                    return `
+                        <tr>
+                            <td><select onchange="bomRenderer.updateStageConsumable(${idx}, ${cIdx}, 'materialId', this.value)">
+                                <option value="">Select...</option>${materialOpts}
+                            </select></td>
+                            <td><input type="number" step="0.01" value="${c.qty || ''}" onchange="bomRenderer.updateStageConsumable(${idx}, ${cIdx}, 'qty', parseFloat(this.value) || 0)"></td>
+                            <td><span class="text-muted">${c.unit || '—'}</span></td>
+                            <td><span class="amount-cell">${c.rate ? this.calculator.formatINR(this.calculator.toPaise(c.rate)) : '—'}</span></td>
+                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(cAmount))}</td>
+                            <td><button class="btn-icon" onclick="bomRenderer.deleteStageConsumable(${idx}, ${cIdx})"><i data-lucide="trash-2"></i></button></td>
+                        </tr>
+                    `;
+                }).join('');
+                
+                const processesHTML = (stage.processes || []).map((p, pIdx) => {
+                    const procOpts = Object.keys(processGroups).map(name => 
+                        `<option value="${name}" ${p.processName === name ? 'selected' : ''}>${name}</option>`
+                    ).join('');
+                    const vendorOpts = (processGroups[p.processName] || []).map(opt => 
+                        `<option value="${opt.id}" ${p.processId === opt.id ? 'selected' : ''}>${opt.vendor} (${this.getMethodLabel(opt.method)} @ ₹${opt.rate})</option>`
+                    ).join('');
+                    const pAmount = this.calculatorRowProcess(p, stage);
+                    
+                    return `
+                        <tr>
+                            <td><select onchange="bomRenderer.updateStageProcess(${idx}, ${pIdx}, 'processName', this.value)">
+                                <option value="">Select...</option>${procOpts}
+                            </select></td>
+                            <td><select onchange="bomRenderer.updateStageProcess(${idx}, ${pIdx}, 'processId', this.value)" ${!p.processName ? 'disabled' : ''}>
+                                <option value="">Select vendor...</option>${vendorOpts}
+                            </select></td>
+                            <td><input type="number" step="0.01" value="${p.param || ''}" placeholder="Param" onchange="bomRenderer.updateStageProcess(${idx}, ${pIdx}, 'param', parseFloat(this.value) || 0)" ${p.method === 'lumpsum' ? 'disabled' : ''}></td>
+                            <td><span class="amount-cell">${p.rate ? this.calculator.formatINR(this.calculator.toPaise(p.rate)) : '—'}</span></td>
+                            <td class="amount-cell">${this.calculator.formatINR(pAmount)}</td>
+                            <td><button class="btn-icon" onclick="bomRenderer.deleteStageProcess(${idx}, ${pIdx})"><i data-lucide="trash-2"></i></button></td>
+                        </tr>
+                    `;
+                }).join('');
+                
+                return `
+                    <div class="vendor-stage">
+                        <div class="vendor-stage-header">
+                            <div class="vendor-stage-title">STAGE ${idx + 1} — <input type="text" value="${stage.vendorName || ''}" placeholder="Vendor Name" style="display: inline-block; width: 250px; background: transparent; border: 1px dashed var(--border); color: var(--accent-gold); font-family: var(--font-header);" onchange="bomRenderer.updateStage(${idx}, 'vendorName', this.value)"></div>
+                            <button class="btn btn-danger btn-sm" onclick="bomRenderer.deleteStage(${idx})">
+                                <i data-lucide="x"></i>
+                                Remove Stage
+                            </button>
+                        </div>
+                        
+                        <div class="vendor-stage-weights">
+                            <div class="form-group">
+                                <label>Input Weight (Kg)</label>
+                                <input type="number" step="0.01" value="${stage.inputWeight || ''}" onchange="bomRenderer.updateStage(${idx}, 'inputWeight', parseFloat(this.value) || 0)">
+                            </div>
+                            <div class="form-group">
+                                <label>Output Weight (Kg)</label>
+                                <input type="number" step="0.01" value="${stage.outputWeight || ''}" onchange="bomRenderer.updateStage(${idx}, 'outputWeight', parseFloat(this.value) || 0)">
+                            </div>
+                            <div class="form-group">
+                                <label>Loss</label>
+                                <div class="vendor-loss-info" style="text-align: left; padding: 0.5rem 0;">
+                                    ${loss.toFixed(2)} Kg <span class="text-warning">(${lossPct}%)</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="vendor-subsection">
+                            <div class="flex justify-between items-center mb-1">
+                                <div class="vendor-subsection-title">Consumables from ASK</div>
+                                <button class="btn btn-secondary btn-sm" onclick="bomRenderer.addStageConsumable(${idx})">
+                                    <i data-lucide="plus"></i> Add Consumable
+                                </button>
+                            </div>
+                            <div class="table-wrapper">
+                                <table class="bom-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Material</th>
+                                            <th>Qty</th>
+                                            <th>Unit</th>
+                                            <th>Rate</th>
+                                            <th class="text-right">Amount</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${consumablesHTML || '<tr><td colspan="6" class="text-muted text-center" style="padding: 0.75rem;">No consumables</td></tr>'}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div class="vendor-subsection">
+                            <div class="flex justify-between items-center mb-1">
+                                <div class="vendor-subsection-title">Processes</div>
+                                <button class="btn btn-secondary btn-sm" onclick="bomRenderer.addStageProcess(${idx})">
+                                    <i data-lucide="plus"></i> Add Process
+                                </button>
+                            </div>
+                            <div class="table-wrapper">
+                                <table class="bom-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Process</th>
+                                            <th>Vendor / Method</th>
+                                            <th>Parameter</th>
+                                            <th>Rate</th>
+                                            <th class="text-right">Amount</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${processesHTML || '<tr><td colspan="6" class="text-muted text-center" style="padding: 0.75rem;">No processes</td></tr>'}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div class="vendor-stage-footer">
+                            <span class="text-muted">Stage ${idx + 1} Subtotal:</span>
+                            <span style="font-family: var(--font-mono); font-size: 1.25rem; color: var(--accent-gold);">${this.calculator.formatINR(this.calculator.toPaise(stageTotal))}</span>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // Helper: Calculate process row cost based on method
+            calculatorRowProcess(row, stage) {
+                if (!row.method || !row.rate) return 0;
+                
+                let param = row.param || 0;
+                // For Flow B chain, use stage weights if applicable
+                if (stage) {
+                    if (row.method === 'per-kg-input') param = stage.inputWeight || param;
+                    if (row.method === 'per-kg-output') param = stage.outputWeight || param;
+                }
+                
+                return this.calculator.calculateProcessCost(row.method, row.rate, param, row.minCharge || 0);
+            }
+            
+            getMethodLabel(method) {
+                const labels = {
+                    'per-kg-input': 'Per Kg-In',
+                    'per-kg-output': 'Per Kg-Out',
+                    'per-sqft': 'Per Sqft',
+                    'per-sqm': 'Per Sqm',
+                    'per-rm': 'Per RM',
+                    'per-piece': 'Per Pc',
+                    'per-hour': 'Per Hr',
+                    'lumpsum': 'Lumpsum'
+                };
+                return labels[method] || method;
+            }
+            
+            // ROW OPERATIONS
+            addRow(type) {
+                if (!this.currentBom) return;
+                
+                const newRow = {};
+                if (type === 'rm') Object.assign(newRow, { materialId: '', qty: 0, unit: '', rate: 0 });
+                else if (type === 'process') Object.assign(newRow, { processName: '', processId: '', method: '', param: 0, rate: 0 });
+                else if (type === 'boughtout') Object.assign(newRow, { name: '', spec: '', qty: 0, rate: 0 });
+                else if (type === 'labour') Object.assign(newRow, { operation: '', qty: 0, basis: 'hours', rate: 0 });
+                else if (type === 'packing') Object.assign(newRow, { item: '', qty: 0, unit: 'Nos', rate: 0 });
+                
+                this.currentBom[type] = this.currentBom[type] || [];
+                this.currentBom[type].push(newRow);
+                this.renderAllRows();
+                this.recalculate();
+            }
+            
+            updateRow(type, idx, field, value) {
+                const row = this.currentBom[type][idx];
+                row[field] = value;
+                
+                // Auto-fill rate/unit from master data
+                if (type === 'rm' && field === 'materialId') {
+                    const material = (this.dataStore.get('masterRM') || []).find(m => m.id === value);
+                    if (material) {
+                        row.unit = material.unit;
+                        row.rate = material.rate;
+                    }
+                } else if (type === 'process' && field === 'processName') {
+                    // Reset vendor when process changes
+                    row.processId = '';
+                    row.rate = 0;
+                    row.method = '';
+                } else if (type === 'process' && field === 'processId') {
+                    const proc = (this.dataStore.get('masterProcess') || []).find(p => p.id === value);
+                    if (proc) {
+                        row.rate = proc.rate;
+                        row.method = proc.method;
+                        row.minCharge = proc.minCharge;
+                        row.vendor = proc.vendor;
+                    }
+                }
+                
+                this.renderAllRows();
+                this.recalculate();
+            }
+            
+            deleteRow(type, idx) {
+                this.currentBom[type].splice(idx, 1);
+                this.renderAllRows();
+                this.recalculate();
+            }
+            
+            // VENDOR STAGE OPERATIONS
+            addStage() {
+                if (!this.currentBom) return;
+                this.currentBom.chainStages = this.currentBom.chainStages || [];
+                this.currentBom.chainStages.push({
+                    vendorName: '',
+                    inputWeight: 0,
+                    outputWeight: 0,
+                    consumables: [],
+                    processes: []
+                });
+                this.renderVendorStages();
+                this.recalculate();
+            }
+            
+            updateStage(idx, field, value) {
+                this.currentBom.chainStages[idx][field] = value;
+                this.renderVendorStages();
+                this.recalculate();
+            }
+            
+            deleteStage(idx) {
+                if (!confirm(`Remove Stage ${idx + 1}?`)) return;
+                this.currentBom.chainStages.splice(idx, 1);
+                this.renderVendorStages();
+                this.recalculate();
+            }
+            
+            addStageConsumable(stageIdx) {
+                this.currentBom.chainStages[stageIdx].consumables = this.currentBom.chainStages[stageIdx].consumables || [];
+                this.currentBom.chainStages[stageIdx].consumables.push({ materialId: '', qty: 0, unit: '', rate: 0 });
+                this.renderVendorStages();
+            }
+            
+            updateStageConsumable(stageIdx, cIdx, field, value) {
+                const c = this.currentBom.chainStages[stageIdx].consumables[cIdx];
+                c[field] = value;
+                if (field === 'materialId') {
+                    const material = (this.dataStore.get('masterRM') || []).find(m => m.id === value);
+                    if (material) {
+                        c.unit = material.unit;
+                        c.rate = material.rate;
+                    }
+                }
+                this.renderVendorStages();
+                this.recalculate();
+            }
+            
+            deleteStageConsumable(stageIdx, cIdx) {
+                this.currentBom.chainStages[stageIdx].consumables.splice(cIdx, 1);
+                this.renderVendorStages();
+                this.recalculate();
+            }
+            
+            addStageProcess(stageIdx) {
+                this.currentBom.chainStages[stageIdx].processes = this.currentBom.chainStages[stageIdx].processes || [];
+                this.currentBom.chainStages[stageIdx].processes.push({ processName: '', processId: '', method: '', param: 0, rate: 0 });
+                this.renderVendorStages();
+            }
+            
+            updateStageProcess(stageIdx, pIdx, field, value) {
+                const p = this.currentBom.chainStages[stageIdx].processes[pIdx];
+                p[field] = value;
+                if (field === 'processName') {
+                    p.processId = '';
+                    p.rate = 0;
+                    p.method = '';
+                } else if (field === 'processId') {
+                    const proc = (this.dataStore.get('masterProcess') || []).find(pr => pr.id === value);
+                    if (proc) {
+                        p.rate = proc.rate;
+                        p.method = proc.method;
+                        p.minCharge = proc.minCharge;
+                        p.vendor = proc.vendor;
+                    }
+                }
+                this.renderVendorStages();
+                this.recalculate();
+            }
+            
+            deleteStageProcess(stageIdx, pIdx) {
+                this.currentBom.chainStages[stageIdx].processes.splice(pIdx, 1);
+                this.renderVendorStages();
+                this.recalculate();
+            }
+            
+            // CALCULATION
+            recalculate() {
+                if (!this.currentBom) return;
+                
+                const product = (this.dataStore.get('products') || []).find(p => p.id === this.currentProductId);
+                const isFlowB = product && product.flow === 'B';
+                
+                // RM Total
+                const rmTotal = (this.currentBom.rm || []).reduce((sum, r) => sum + (r.qty || 0) * (r.rate || 0), 0);
+                
+                // Process Total (Flow A/C/D)
+                const processTotal = (this.currentBom.process || []).reduce((sum, p) => sum + this.calculator.toRupees(this.calculatorRowProcess(p)), 0);
+                
+                // Chain Stages Total (Flow B)
+                let chainTotal = 0;
+                (this.currentBom.chainStages || []).forEach(stage => {
+                    const consumablesTotal = (stage.consumables || []).reduce((sum, c) => sum + (c.qty || 0) * (c.rate || 0), 0);
+                    const processesTotal = (stage.processes || []).reduce((sum, p) => sum + this.calculator.toRupees(this.calculatorRowProcess(p, stage)), 0);
+                    chainTotal += consumablesTotal + processesTotal;
+                });
+                
+                // Bought-out, Labour, Packing
+                const boughtoutTotal = (this.currentBom.boughtout || []).reduce((sum, b) => sum + (b.qty || 0) * (b.rate || 0), 0);
+                const labourTotal = (this.currentBom.labour || []).reduce((sum, l) => sum + (l.qty || 0) * (l.rate || 0), 0);
+                const packingTotal = (this.currentBom.packing || []).reduce((sum, p) => sum + (p.qty || 0) * (p.rate || 0), 0);
+                
+                // Update subtotal displays
+                if (isFlowB) {
+                    const el1 = document.getElementById('bomChainTotalRM'); if (el1) el1.textContent = this.calculator.formatINR(this.calculator.toPaise(rmTotal));
+                    const el2 = document.getElementById('bomChainTotalBoughtout'); if (el2) el2.textContent = this.calculator.formatINR(this.calculator.toPaise(boughtoutTotal));
+                    const el3 = document.getElementById('bomChainTotalLabour'); if (el3) el3.textContent = this.calculator.formatINR(this.calculator.toPaise(labourTotal));
+                    const el4 = document.getElementById('bomChainTotalPacking'); if (el4) el4.textContent = this.calculator.formatINR(this.calculator.toPaise(packingTotal));
+                } else {
+                    const el1 = document.getElementById('bomTotalRM'); if (el1) el1.textContent = this.calculator.formatINR(this.calculator.toPaise(rmTotal));
+                    const el2 = document.getElementById('bomTotalProcess'); if (el2) el2.textContent = this.calculator.formatINR(this.calculator.toPaise(processTotal));
+                    const el3 = document.getElementById('bomTotalBoughtout'); if (el3) el3.textContent = this.calculator.formatINR(this.calculator.toPaise(boughtoutTotal));
+                    const el4 = document.getElementById('bomTotalLabour'); if (el4) el4.textContent = this.calculator.formatINR(this.calculator.toPaise(labourTotal));
+                    const el5 = document.getElementById('bomTotalPacking'); if (el5) el5.textContent = this.calculator.formatINR(this.calculator.toPaise(packingTotal));
+                }
+                
+                // Grand Total (Stage 1)
+                const grandTotal = rmTotal + (isFlowB ? chainTotal : processTotal) + boughtoutTotal + labourTotal + packingTotal;
+                document.getElementById('bomGrandTotal').textContent = this.calculator.formatINR(this.calculator.toPaise(grandTotal));
+                document.getElementById('bomCalculatedCost').textContent = this.calculator.formatINR(this.calculator.toPaise(grandTotal));
+                
+                // Store calculated total in bom for use by costing viewer
+                this.currentBom.stage1Cost = this.calculator.toPaise(grandTotal);
+            }
+            
+            // SAVE
+            save() {
+                if (!this.currentProductId || !this.currentBom) {
+                    showToast('No BoM to save', 'error');
+                    return;
+                }
+                
+                const boms = this.dataStore.get('boms') || {};
+                boms[this.currentProductId] = this.currentBom;
+                this.dataStore.set('boms', boms);
+                
+                showToast('BoM saved successfully!', 'success');
+            }
+        }
+        
+        // ============================================
         // PART 8: GLOBAL INSTANCES
         // ============================================
         
@@ -2435,6 +3565,7 @@
         const dashboardRenderer = new DashboardRenderer(dataStore, calculator);
         const rateCardRenderer = new RateCardRenderer(dataStore, calculator);
         const costingRenderer = new CostingRenderer(dataStore, calculator);
+        const bomRenderer = new BoMRenderer(dataStore, calculator);
         
         // ============================================
         // PART 9: INITIALIZATION
@@ -2513,9 +3644,21 @@
                         // Render appropriate content
                         if (module === 'rates') {
                             rateCardRenderer.renderAllTabs();
+                        } else if (module === 'bom') {
+                            bomRenderer.renderProductSelector();
                         }
                     }
                 });
+            });
+            
+            // BoM product selector
+            document.getElementById('bomProductSelect').addEventListener('change', (e) => {
+                bomRenderer.loadProduct(e.target.value);
+            });
+            
+            // BoM Save button
+            document.getElementById('btnBomSave').addEventListener('click', () => {
+                bomRenderer.save();
             });
             
             // Stage selector
@@ -2814,6 +3957,14 @@
             setTimeout(() => {
                 costingRenderer.viewProduct(productId);
             }, 100);
+        }
+        
+        function addBomRow(type) {
+            bomRenderer.addRow(type);
+        }
+        
+        function addVendorStage() {
+            bomRenderer.addStage();
         }
         
         async function resetAdminPassword() {
