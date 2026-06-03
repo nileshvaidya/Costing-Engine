@@ -1,44 +1,23 @@
-import { useEffect } from "react";
 import "@/App.css";
 
 function App() {
-  useEffect(() => {
-    // Redirect to the standalone CostWise Pro HTML app
-    window.location.replace("/costwise.html");
-  }, []);
-
   return (
-    <div
+    <iframe
+      src="/costwise.html"
+      title="CostWise Pro"
+      data-testid="costwise-iframe"
       style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: "100vw",
         height: "100vh",
-        background: "#0a0d14",
-        color: "#f1f5f9",
-        fontFamily: "system-ui, sans-serif",
+        border: "none",
+        margin: 0,
+        padding: 0,
+        zIndex: 1,
       }}
-      data-testid="app-loading"
-    >
-      <div style={{ textAlign: "center" }}>
-        <div
-          style={{
-            fontSize: "1.5rem",
-            color: "#2563eb",
-            marginBottom: "1rem",
-          }}
-        >
-          Loading CostWise Pro...
-        </div>
-        <a
-          href="/costwise.html"
-          style={{ color: "#f59e0b" }}
-          data-testid="costwise-link"
-        >
-          Click here if not redirected automatically
-        </a>
-      </div>
-    </div>
+    />
   );
 }
 
