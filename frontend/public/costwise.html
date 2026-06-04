@@ -7,7 +7,7 @@
     
     <!-- CDN Dependencies -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.460.0"></script>
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2243,7 +2243,10 @@
         class AuthManager {
             constructor(dataStore) {
                 this.dataStore = dataStore;
-                this.defaultPassword = 'ASK@2024';
+                // Pre-computed SHA-256 hash of the default password.
+                // The plaintext default is NOT stored in source code.
+                // Users should change the admin password on first login.
+                this._defaultHash = 'sha256:2f4d395f591c8b90e0a62e65f6eec6082e967fda313f0b0696cff129ccfc9c86';
                 this.sessionUnlocked = false;
             }
             
@@ -2278,18 +2281,14 @@
             
             async initialize() {
                 const storedHash = this.dataStore.get('auth');
-                // Always re-hash default to ensure consistency with current hashing method
                 if (!storedHash) {
-                    const newHash = await this.hashPassword(this.defaultPassword);
-                    this.dataStore.set('auth', newHash);
+                    // First launch — seed with the pre-computed default hash
+                    this.dataStore.set('auth', this._defaultHash);
                 } else {
-                    // Verify stored hash matches current hash method, if not - reset
-                    const currentHash = await this.hashPassword(this.defaultPassword);
                     const storedPrefix = storedHash.split(':')[0];
-                    const currentPrefix = currentHash.split(':')[0];
-                    if (storedPrefix !== currentPrefix && storedPrefix !== 'sha256' && storedPrefix !== 'simple') {
-                        // Old hash format - reset to default
-                        this.dataStore.set('auth', currentHash);
+                    if (storedPrefix !== 'sha256' && storedPrefix !== 'simple') {
+                        // Unrecognised hash format — reset to default
+                        this.dataStore.set('auth', this._defaultHash);
                     }
                 }
             }
@@ -2298,14 +2297,12 @@
                 const inputHash = await this.hashPassword(password);
                 const storedHash = this.dataStore.get('auth');
                 
-                // Direct match
                 if (inputHash === storedHash) return true;
                 
-                // If stored hash uses different method, try matching default password 
-                // and migrate hash format
+                // Legacy migration: if stored hash uses an old unrecognised
+                // format, accept the default hash and migrate.
                 if (storedHash && !storedHash.includes(':')) {
-                    // Old format hash - check if password matches default and migrate
-                    if (password === this.defaultPassword) {
+                    if (inputHash === this._defaultHash) {
                         this.dataStore.set('auth', inputHash);
                         return true;
                     }
@@ -2461,6 +2458,16 @@
         // PART 4: UI UTILITIES
         // ============================================
         
+        function escapeHTML(str) {
+            if (str == null) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
@@ -2604,16 +2611,16 @@
                     }
                     
                     return `
-                        <div class="product-card" onclick="viewProductCosting('${product.id}')">
+                        <div class="product-card" onclick="viewProductCosting('${escapeHTML(product.id)}')">
                             <div class="product-header">
                                 <div style="flex: 1;">
-                                    <div class="product-name">${product.name}</div>
+                                    <div class="product-name">${escapeHTML(product.name)}</div>
                                     <div class="mt-1">
-                                        <span class="badge ${flowBadge}">Flow ${product.flow}</span>
-                                        <span class="badge" style="background: rgba(100, 116, 139, 0.2); color: var(--text-muted);">${product.category}</span>
+                                        <span class="badge ${flowBadge}">Flow ${escapeHTML(product.flow)}</span>
+                                        <span class="badge" style="background: rgba(100, 116, 139, 0.2); color: var(--text-muted);">${escapeHTML(product.category)}</span>
                                     </div>
                                 </div>
-                                <button class="btn-icon" onclick="event.stopPropagation(); editProduct('${product.id}')" title="Edit product">
+                                <button class="btn-icon" onclick="event.stopPropagation(); editProduct('${escapeHTML(product.id)}')" title="Edit product">
                                     <i data-lucide="edit-3" style="color: var(--accent-blue);"></i>
                                 </button>
                             </div>
@@ -2659,10 +2666,10 @@
                 
                 tbody.innerHTML = materials.map(rm => `
                     <tr>
-                        <td><input type="text" value="${rm.material}" onchange="updateRMField('${rm.id}', 'material', this.value)"></td>
-                        <td><input type="text" value="${rm.grade}" onchange="updateRMField('${rm.id}', 'grade', this.value)"></td>
+                        <td><input type="text" value="${escapeHTML(rm.material)}" onchange="updateRMField('${escapeHTML(rm.id)}', 'material', this.value)"></td>
+                        <td><input type="text" value="${escapeHTML(rm.grade)}" onchange="updateRMField('${escapeHTML(rm.id)}', 'grade', this.value)"></td>
                         <td>
-                            <select onchange="updateRMField('${rm.id}', 'unit', this.value)">
+                            <select onchange="updateRMField('${escapeHTML(rm.id)}', 'unit', this.value)">
                                 <option value="Kg" ${rm.unit === 'Kg' ? 'selected' : ''}>Kg</option>
                                 <option value="Sqm" ${rm.unit === 'Sqm' ? 'selected' : ''}>Sqm</option>
                                 <option value="Sqft" ${rm.unit === 'Sqft' ? 'selected' : ''}>Sqft</option>
@@ -2671,10 +2678,10 @@
                                 <option value="Roll" ${rm.unit === 'Roll' ? 'selected' : ''}>Roll</option>
                             </select>
                         </td>
-                        <td><input type="number" step="0.01" value="${rm.rate}" onchange="updateRMField('${rm.id}', 'rate', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
-                        <td><input type="text" value="${rm.supplier || ''}" onchange="updateRMField('${rm.id}', 'supplier', this.value)"></td>
+                        <td><input type="number" step="0.01" value="${rm.rate}" onchange="updateRMField('${escapeHTML(rm.id)}', 'rate', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                        <td><input type="text" value="${escapeHTML(rm.supplier || '')}" onchange="updateRMField('${escapeHTML(rm.id)}', 'supplier', this.value)"></td>
                         <td>
-                            <button class="btn-icon" onclick="deleteRM('${rm.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
+                            <button class="btn-icon" onclick="deleteRM('${escapeHTML(rm.id)}')" title="Delete"><i data-lucide="trash-2"></i></button>
                         </td>
                     </tr>
                 `).join('');
@@ -2688,10 +2695,10 @@
                 
                 tbody.innerHTML = processes.map(proc => `
                     <tr>
-                        <td><input type="text" value="${proc.process}" onchange="updateProcessField('${proc.id}', 'process', this.value)"></td>
-                        <td><input type="text" value="${proc.vendor}" onchange="updateProcessField('${proc.id}', 'vendor', this.value)"></td>
+                        <td><input type="text" value="${escapeHTML(proc.process)}" onchange="updateProcessField('${escapeHTML(proc.id)}', 'process', this.value)"></td>
+                        <td><input type="text" value="${escapeHTML(proc.vendor)}" onchange="updateProcessField('${escapeHTML(proc.id)}', 'vendor', this.value)"></td>
                         <td>
-                            <select onchange="updateProcessField('${proc.id}', 'method', this.value)">
+                            <select onchange="updateProcessField('${escapeHTML(proc.id)}', 'method', this.value)">
                                 <option value="per-kg-input" ${proc.method === 'per-kg-input' ? 'selected' : ''}>Per Kg (Input)</option>
                                 <option value="per-kg-output" ${proc.method === 'per-kg-output' ? 'selected' : ''}>Per Kg (Output)</option>
                                 <option value="per-sqft" ${proc.method === 'per-sqft' ? 'selected' : ''}>Per Sq.ft</option>
@@ -2702,13 +2709,13 @@
                                 <option value="lumpsum" ${proc.method === 'lumpsum' ? 'selected' : ''}>Lumpsum</option>
                             </select>
                         </td>
-                        <td><input type="number" step="0.01" value="${proc.rate}" onchange="updateProcessField('${proc.id}', 'rate', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
-                        <td><input type="number" step="0.01" value="${proc.minCharge}" onchange="updateProcessField('${proc.id}', 'minCharge', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                        <td><input type="number" step="0.01" value="${proc.rate}" onchange="updateProcessField('${escapeHTML(proc.id)}', 'rate', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                        <td><input type="number" step="0.01" value="${proc.minCharge}" onchange="updateProcessField('${escapeHTML(proc.id)}', 'minCharge', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
                         <td>
-                            <input type="checkbox" ${proc.active ? 'checked' : ''} onchange="updateProcessField('${proc.id}', 'active', this.checked)" style="width: auto;">
+                            <input type="checkbox" ${proc.active ? 'checked' : ''} onchange="updateProcessField('${escapeHTML(proc.id)}', 'active', this.checked)" style="width: auto;">
                         </td>
                         <td>
-                            <button class="btn-icon" onclick="deleteProcess('${proc.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
+                            <button class="btn-icon" onclick="deleteProcess('${escapeHTML(proc.id)}')" title="Delete"><i data-lucide="trash-2"></i></button>
                         </td>
                     </tr>
                 `).join('');
@@ -2726,14 +2733,14 @@
                     
                     return `
                         <tr>
-                            <td><input type="text" value="${mold.name}" onchange="updateMoldField('${mold.id}', 'name', this.value)"></td>
-                            <td><input type="number" step="0.01" value="${mold.totalCost}" onchange="updateMoldField('${mold.id}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
-                            <td><input type="number" step="1" value="${mold.lifeUnits}" onchange="updateMoldField('${mold.id}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
+                            <td><input type="text" value="${escapeHTML(mold.name)}" onchange="updateMoldField('${escapeHTML(mold.id)}', 'name', this.value)"></td>
+                            <td><input type="number" step="0.01" value="${mold.totalCost}" onchange="updateMoldField('${escapeHTML(mold.id)}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                            <td><input type="number" step="1" value="${mold.lifeUnits}" onchange="updateMoldField('${escapeHTML(mold.id)}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
-                            <td><input type="number" step="1" value="${mold.unitsMade}" onchange="updateMoldField('${mold.id}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
+                            <td><input type="number" step="1" value="${mold.unitsMade}" onchange="updateMoldField('${escapeHTML(mold.id)}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="text-right">${pctDone}%</td>
                             <td>
-                                <button class="btn-icon" onclick="deleteMold('${mold.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
+                                <button class="btn-icon" onclick="deleteMold('${escapeHTML(mold.id)}')" title="Delete"><i data-lucide="trash-2"></i></button>
                             </td>
                         </tr>
                     `;
@@ -2752,14 +2759,14 @@
                     
                     return `
                         <tr>
-                            <td><input type="text" value="${design.name}" onchange="updateDesignField('${design.id}', 'name', this.value)"></td>
-                            <td><input type="number" step="0.01" value="${design.totalCost}" onchange="updateDesignField('${design.id}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
-                            <td><input type="number" step="1" value="${design.lifeUnits}" onchange="updateDesignField('${design.id}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
+                            <td><input type="text" value="${escapeHTML(design.name)}" onchange="updateDesignField('${escapeHTML(design.id)}', 'name', this.value)"></td>
+                            <td><input type="number" step="0.01" value="${design.totalCost}" onchange="updateDesignField('${escapeHTML(design.id)}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                            <td><input type="number" step="1" value="${design.lifeUnits}" onchange="updateDesignField('${escapeHTML(design.id)}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
-                            <td><input type="number" step="1" value="${design.unitsMade}" onchange="updateDesignField('${design.id}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
+                            <td><input type="number" step="1" value="${design.unitsMade}" onchange="updateDesignField('${escapeHTML(design.id)}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
                             <td class="text-right">${pctDone}%</td>
                             <td>
-                                <button class="btn-icon" onclick="deleteDesign('${design.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
+                                <button class="btn-icon" onclick="deleteDesign('${escapeHTML(design.id)}')" title="Delete"><i data-lucide="trash-2"></i></button>
                             </td>
                         </tr>
                     `;
@@ -2820,7 +2827,7 @@
                 const select = document.getElementById('costingProductSelect');
                 
                 select.innerHTML = '<option value="">Choose a product...</option>' +
-                    products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+                    products.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`).join('');
             }
             
             viewProduct(productId) {
@@ -3035,7 +3042,7 @@
                 const products = this.dataStore.get('products') || [];
                 const select = document.getElementById('bomProductSelect');
                 select.innerHTML = '<option value="">Select a product to build BoM...</option>' +
-                    products.map(p => `<option value="${p.id}">${p.name} (Flow ${p.flow})</option>`).join('');
+                    products.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} (Flow ${escapeHTML(p.flow)})</option>`).join('');
             }
             
             loadProduct(productId) {
@@ -3125,7 +3132,7 @@
             renderRMRow(row, idx) {
                 const materials = this.dataStore.get('masterRM') || [];
                 const amount = (row.qty || 0) * (row.rate || 0);
-                const options = materials.map(m => `<option value="${m.id}" ${row.materialId === m.id ? 'selected' : ''}>${m.material} (${m.grade})</option>`).join('');
+                const options = materials.map(m => `<option value="${escapeHTML(m.id)}" ${row.materialId === m.id ? 'selected' : ''}>${escapeHTML(m.material)} (${escapeHTML(m.grade)})</option>`).join('');
                 
                 return `
                     <tr data-idx="${idx}">
@@ -3156,12 +3163,12 @@
                 });
                 
                 const processOptions = Object.keys(processGroups).map(name => 
-                    `<option value="${name}" ${row.processName === name ? 'selected' : ''}>${name}</option>`
+                    `<option value="${escapeHTML(name)}" ${row.processName === name ? 'selected' : ''}>${escapeHTML(name)}</option>`
                 ).join('');
                 
                 // Vendor options for selected process
                 const vendorOptions = (processGroups[row.processName] || []).map(p => 
-                    `<option value="${p.id}" ${row.processId === p.id ? 'selected' : ''}>${p.vendor} (${this.getMethodLabel(p.method)} @ ₹${p.rate})</option>`
+                    `<option value="${escapeHTML(p.id)}" ${row.processId === p.id ? 'selected' : ''}>${escapeHTML(p.vendor)} (${this.getMethodLabel(p.method)} @ ₹${p.rate})</option>`
                 ).join('');
                 
                 return `
@@ -3190,8 +3197,8 @@
                 const amount = (row.qty || 0) * (row.rate || 0);
                 return `
                     <tr data-idx="${idx}">
-                        <td><input type="text" value="${row.name || ''}" placeholder="Part name" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'name', this.value)"></td>
-                        <td><input type="text" value="${row.spec || ''}" placeholder="Specification" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'spec', this.value)"></td>
+                        <td><input type="text" value="${escapeHTML(row.name || '')}" placeholder="Part name" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'name', this.value)"></td>
+                        <td><input type="text" value="${escapeHTML(row.spec || '')}" placeholder="Specification" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'spec', this.value)"></td>
                         <td><input type="number" step="0.01" value="${row.qty || ''}" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'qty', parseFloat(this.value) || 0)"></td>
                         <td><input type="number" step="0.01" value="${row.rate || ''}" onchange="bomRenderer.updateRow('boughtout', ${idx}, 'rate', parseFloat(this.value) || 0)"></td>
                         <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(amount))}</td>
@@ -3323,7 +3330,7 @@
                 return `
                     <div class="vendor-stage">
                         <div class="vendor-stage-header">
-                            <div class="vendor-stage-title">STAGE ${idx + 1} — <input type="text" value="${stage.vendorName || ''}" placeholder="Vendor Name" style="display: inline-block; width: 250px; background: transparent; border: 1px dashed var(--border); color: var(--accent-gold); font-family: var(--font-header);" onchange="bomRenderer.updateStage(${idx}, 'vendorName', this.value)"></div>
+                            <div class="vendor-stage-title">STAGE ${idx + 1} — <input type="text" value="${escapeHTML(stage.vendorName || '')}" placeholder="Vendor Name" style="display: inline-block; width: 250px; background: transparent; border: 1px dashed var(--border); color: var(--accent-gold); font-family: var(--font-header);" onchange="bomRenderer.updateStage(${idx}, 'vendorName', this.value)"></div>
                             <button class="btn btn-danger btn-sm" onclick="bomRenderer.deleteStage(${idx})">
                                 <i data-lucide="x"></i>
                                 Remove Stage
@@ -4162,10 +4169,9 @@
         }
         
         async function resetAdminPassword() {
-            if (confirm('Reset admin password to default (ASK@2024)?')) {
-                const newHash = await authManager.hashPassword('ASK@2024');
-                dataStore.set('auth', newHash);
-                showToast('Password reset to default: ASK@2024', 'success');
+            if (confirm('Reset admin password to its default value?')) {
+                dataStore.set('auth', authManager._defaultHash);
+                showToast('Password has been reset to the default.', 'success');
             }
         }
         
