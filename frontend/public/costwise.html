@@ -2405,56 +2405,174 @@
                 return costPaise;
             }
             
-            // Calculate all 6 stages
-            calculateStages(bomData, overheadSettings) {
-                const stages = {};
+            // Calculate process row cost from a row object and optional stage weights
+            calculateRowProcess(row, stage) {
+                if (!row.method || !row.rate) return 0;
                 
-                // Stage 1: Base Manufacturing Cost
-                stages.stage1 = bomData.rmCost + bomData.processCost + bomData.boughtOutCost + bomData.labourCost + bomData.packingCost;
-                
-                // Stage 2: + Mold Amortization
-                stages.stage2 = stages.stage1 + bomData.moldCost;
-                
-                // Stage 3: + Design Cost
-                stages.stage3 = stages.stage2 + bomData.designCost;
-                
-                // Stage 4: + Transport
-                if (overheadSettings.transportMode === 'pct') {
-                    const transportCost = Math.round(stages.stage3 * overheadSettings.transportValue / 100);
-                    stages.stage4 = stages.stage3 + transportCost;
-                    stages.transportCost = transportCost;
-                } else {
-                    const transportFixed = this.toPaise(overheadSettings.transportValue);
-                    stages.stage4 = stages.stage3 + transportFixed;
-                    stages.transportCost = transportFixed;
+                let param = row.param || 0;
+                if (stage) {
+                    if (row.method === 'per-kg-input') param = stage.inputWeight || param;
+                    if (row.method === 'per-kg-output') param = stage.outputWeight || param;
                 }
                 
-                // Stage 5: + All Overheads
-                const factoryOH = Math.round(stages.stage4 * overheadSettings.factoryOH / 100);
-                const adminOH = Math.round(stages.stage4 * overheadSettings.adminOH / 100);
-                const rdOH = Math.round(stages.stage4 * overheadSettings.rdOH / 100);
-                const qualityBuf = Math.round(stages.stage4 * overheadSettings.qualityBuf / 100);
+                return this.calculateProcessCost(row.method, row.rate, param, row.minCharge || 0);
+            }
+            
+            // Calculate stages 2-6 from a stage1 cost and overhead settings
+            calculateFromStage1(stage1, overheadSettings, moldCost, designCost) {
+                const stages = { stage1 };
+                
+                stages.stage2 = stage1 + moldCost;
+                stages.stage3 = stages.stage2 + designCost;
+                
+                const transportCost = (overheadSettings.transportMode === 'pct')
+                    ? Math.round(stages.stage3 * (overheadSettings.transportValue || 3) / 100)
+                    : this.toPaise(overheadSettings.transportValue || 0);
+                stages.stage4 = stages.stage3 + transportCost;
+                stages.transportCost = transportCost;
+                
+                const factoryOH = Math.round(stages.stage4 * (overheadSettings.factoryOH || 12) / 100);
+                const adminOH = Math.round(stages.stage4 * (overheadSettings.adminOH || 8) / 100);
+                const rdOH = Math.round(stages.stage4 * (overheadSettings.rdOH || 2) / 100);
+                const qualityBuf = Math.round(stages.stage4 * (overheadSettings.qualityBuf || 2) / 100);
                 stages.stage5 = stages.stage4 + factoryOH + adminOH + rdOH + qualityBuf;
                 stages.factoryOH = factoryOH;
                 stages.adminOH = adminOH;
                 stages.rdOH = rdOH;
                 stages.qualityBuf = qualityBuf;
                 
-                // Stage 6: + Profit Margin (Selling Price ex-GST)
-                const profitMargin = Math.round(stages.stage5 * overheadSettings.profitMargin / 100);
+                const profitMargin = Math.round(stages.stage5 * (overheadSettings.profitMargin || 20) / 100);
                 stages.stage6 = stages.stage5 + profitMargin;
                 stages.profitMargin = profitMargin;
                 
-                // Final Price: + GST
-                const gst = Math.round(stages.stage6 * overheadSettings.gstRate / 100);
+                const gst = Math.round(stages.stage6 * (overheadSettings.gstRate || 18) / 100);
                 stages.finalPrice = stages.stage6 + gst;
                 stages.gst = gst;
                 
-                // Gross Margin Percentage
-                stages.grossMarginPct = ((stages.stage6 - stages.stage1) / stages.stage6 * 100).toFixed(2);
+                stages.grossMarginPct = ((stages.stage6 - stage1) / stages.stage6 * 100).toFixed(2);
                 
                 return stages;
             }
+            
+            // Calculate all 6 stages
+            calculateStages(bomData, overheadSettings) {
+                const stage1 = bomData.rmCost + bomData.processCost + bomData.boughtOutCost + bomData.labourCost + bomData.packingCost;
+                return this.calculateFromStage1(stage1, overheadSettings, bomData.moldCost, bomData.designCost);
+            }
+        }
+        
+        // ============================================
+        // PART 3B: SHARED CONSTANTS & HELPERS
+        // ============================================
+        
+        const METHOD_LABELS = {
+            'per-kg-input': 'Per Kg (Input)',
+            'per-kg-output': 'Per Kg (Output)',
+            'per-sqft': 'Per Sq.ft',
+            'per-sqm': 'Per Sq.m',
+            'per-rm': 'Per Running Meter',
+            'per-piece': 'Per Piece',
+            'per-hour': 'Per Hour',
+            'lumpsum': 'Lumpsum'
+        };
+        
+        const METHOD_LABELS_SHORT = {
+            'per-kg-input': 'Per Kg-In',
+            'per-kg-output': 'Per Kg-Out',
+            'per-sqft': 'Per Sqft',
+            'per-sqm': 'Per Sqm',
+            'per-rm': 'Per RM',
+            'per-piece': 'Per Pc',
+            'per-hour': 'Per Hr',
+            'lumpsum': 'Lumpsum'
+        };
+        
+        function getMethodLabel(method, short = false) {
+            return (short ? METHOD_LABELS_SHORT : METHOD_LABELS)[method] || method;
+        }
+        
+        // Generic CRUD helpers for master data collections
+        function updateMasterField(storeKey, id, field, value, opts = {}) {
+            const items = dataStore.get(storeKey) || [];
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            
+            item[field] = value;
+            dataStore.set(storeKey, items);
+            
+            if (opts.auditLabel) {
+                const log = dataStore.get('rateLog') || [];
+                log.push({ date: new Date().toISOString(), item: opts.auditLabel, field, value });
+                dataStore.set('rateLog', log);
+            }
+            
+            if (opts.onUpdate) opts.onUpdate();
+            showToast(`${opts.displayName || item.name || 'Item'} updated`, 'success');
+        }
+        
+        function deleteMasterItem(storeKey, id, opts = {}) {
+            if (!confirm(`Are you sure you want to delete this ${opts.itemLabel || 'item'}?`)) return;
+            const items = dataStore.get(storeKey) || [];
+            dataStore.set(storeKey, items.filter(i => i.id !== id));
+            if (opts.onDelete) opts.onDelete();
+            showToast(`${opts.itemLabel || 'Item'} deleted`, 'success');
+        }
+        
+        function saveMasterItem(storeKey, idPrefix, fieldDefs, opts = {}) {
+            const values = {};
+            for (const def of fieldDefs) {
+                const el = document.getElementById(def.inputId);
+                const raw = def.type === 'checkbox' ? el.checked : el.value;
+                values[def.field] = def.parse ? def.parse(raw) : raw;
+            }
+            
+            const requiredFields = fieldDefs.filter(d => d.required);
+            if (requiredFields.some(d => !values[d.field])) {
+                showToast('Please fill all required fields', 'error');
+                return;
+            }
+            
+            const items = dataStore.get(storeKey) || [];
+            values.id = idPrefix + Date.now();
+            items.push(values);
+            dataStore.set(storeKey, items);
+            
+            if (opts.onSave) opts.onSave();
+            if (opts.modalId) closeModal(opts.modalId);
+            showToast(`${opts.itemLabel || 'Item'} added successfully!`, 'success');
+            
+            for (const def of fieldDefs) {
+                const el = document.getElementById(def.inputId);
+                if (def.type === 'checkbox') el.checked = def.default !== undefined ? def.default : true;
+                else el.value = def.default !== undefined ? def.default : '';
+            }
+        }
+        
+        // Render amortization table rows (shared by Mold and Design tabs)
+        function renderAmortizationTab(storeKey, tbodyId, updateFn, deleteFn, calc) {
+            const items = dataStore.get(storeKey) || [];
+            const tbody = document.getElementById(tbodyId);
+            
+            tbody.innerHTML = items.map(item => {
+                const perUnit = item.lifeUnits > 0 ? item.totalCost / item.lifeUnits : 0;
+                const pctDone = item.lifeUnits > 0 ? (item.unitsMade / item.lifeUnits * 100).toFixed(1) : 0;
+                
+                return `
+                    <tr>
+                        <td><input type="text" value="${item.name}" onchange="${updateFn}('${item.id}', 'name', this.value)"></td>
+                        <td><input type="number" step="0.01" value="${item.totalCost}" onchange="${updateFn}('${item.id}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
+                        <td><input type="number" step="1" value="${item.lifeUnits}" onchange="${updateFn}('${item.id}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
+                        <td class="amount-cell">${calc.formatINR(calc.toPaise(perUnit))}</td>
+                        <td><input type="number" step="1" value="${item.unitsMade}" onchange="${updateFn}('${item.id}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
+                        <td class="text-right">${pctDone}%</td>
+                        <td>
+                            <button class="btn-icon" onclick="${deleteFn}('${item.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            
+            lucide.createIcons();
         }
         
         // ============================================
@@ -2539,32 +2657,18 @@
                 document.getElementById('statAvgMargin').textContent = profitMargin + '%';
             }
             
-            // Calculate Stage 6 (Selling Price) for a product based on its BoM
             computeStage6(productId) {
                 const boms = this.dataStore.get('boms') || {};
                 const bom = boms[productId];
                 
                 if (!bom || !bom.stage1Cost || bom.stage1Cost === 0) {
-                    return null; // No BoM saved yet
+                    return null;
                 }
                 
                 const overheadSettings = this.dataStore.get('masterOverhead') || {};
-                const stage1 = bom.stage1Cost;
-                const moldCost = this.calculator.toPaise(100); // Placeholder until full implementation
-                const stage2 = stage1 + moldCost;
+                const moldCost = this.calculator.toPaise(100);
                 const designCost = this.calculator.toPaise(150);
-                const stage3 = stage2 + designCost;
-                const transportCost = Math.round(stage3 * (overheadSettings.transportValue || 3) / 100);
-                const stage4 = stage3 + transportCost;
-                const factoryOH = Math.round(stage4 * (overheadSettings.factoryOH || 12) / 100);
-                const adminOH = Math.round(stage4 * (overheadSettings.adminOH || 8) / 100);
-                const rdOH = Math.round(stage4 * (overheadSettings.rdOH || 2) / 100);
-                const qualityBuf = Math.round(stage4 * (overheadSettings.qualityBuf || 2) / 100);
-                const stage5 = stage4 + factoryOH + adminOH + rdOH + qualityBuf;
-                const profitMargin = Math.round(stage5 * (overheadSettings.profitMargin || 20) / 100);
-                const stage6 = stage5 + profitMargin;
-                
-                return { stage1, stage5, stage6, profitMargin };
+                return this.calculator.calculateFromStage1(bom.stage1Cost, overheadSettings, moldCost, designCost);
             }
             
             renderProductGrid() {
@@ -2717,55 +2821,11 @@
             }
             
             renderMoldTab() {
-                const molds = this.dataStore.get('masterMolds') || [];
-                const tbody = document.getElementById('tbodyMold');
-                
-                tbody.innerHTML = molds.map(mold => {
-                    const perUnit = mold.lifeUnits > 0 ? mold.totalCost / mold.lifeUnits : 0;
-                    const pctDone = mold.lifeUnits > 0 ? (mold.unitsMade / mold.lifeUnits * 100).toFixed(1) : 0;
-                    
-                    return `
-                        <tr>
-                            <td><input type="text" value="${mold.name}" onchange="updateMoldField('${mold.id}', 'name', this.value)"></td>
-                            <td><input type="number" step="0.01" value="${mold.totalCost}" onchange="updateMoldField('${mold.id}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
-                            <td><input type="number" step="1" value="${mold.lifeUnits}" onchange="updateMoldField('${mold.id}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
-                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
-                            <td><input type="number" step="1" value="${mold.unitsMade}" onchange="updateMoldField('${mold.id}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
-                            <td class="text-right">${pctDone}%</td>
-                            <td>
-                                <button class="btn-icon" onclick="deleteMold('${mold.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-                
-                lucide.createIcons();
+                renderAmortizationTab('masterMolds', 'tbodyMold', 'updateMoldField', 'deleteMold', this.calculator);
             }
             
             renderDesignTab() {
-                const designs = this.dataStore.get('masterDesign') || [];
-                const tbody = document.getElementById('tbodyDesign');
-                
-                tbody.innerHTML = designs.map(design => {
-                    const perUnit = design.lifeUnits > 0 ? design.totalCost / design.lifeUnits : 0;
-                    const pctDone = design.lifeUnits > 0 ? (design.unitsMade / design.lifeUnits * 100).toFixed(1) : 0;
-                    
-                    return `
-                        <tr>
-                            <td><input type="text" value="${design.name}" onchange="updateDesignField('${design.id}', 'name', this.value)"></td>
-                            <td><input type="number" step="0.01" value="${design.totalCost}" onchange="updateDesignField('${design.id}', 'totalCost', parseFloat(this.value) || 0)" style="text-align: right; font-family: var(--font-mono); color: var(--accent-teal);"></td>
-                            <td><input type="number" step="1" value="${design.lifeUnits}" onchange="updateDesignField('${design.id}', 'lifeUnits', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
-                            <td class="amount-cell">${this.calculator.formatINR(this.calculator.toPaise(perUnit))}</td>
-                            <td><input type="number" step="1" value="${design.unitsMade}" onchange="updateDesignField('${design.id}', 'unitsMade', parseInt(this.value) || 0)" style="text-align: right; font-family: var(--font-mono);"></td>
-                            <td class="text-right">${pctDone}%</td>
-                            <td>
-                                <button class="btn-icon" onclick="deleteDesign('${design.id}')" title="Delete"><i data-lucide="trash-2"></i></button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-                
-                lucide.createIcons();
+                renderAmortizationTab('masterDesign', 'tbodyDesign', 'updateDesignField', 'deleteDesign', this.calculator);
             }
             
             renderOverheadTab() {
@@ -2789,17 +2849,7 @@
             }
             
             getMethodLabel(method) {
-                const labels = {
-                    'per-kg-input': 'Per Kg (Input)',
-                    'per-kg-output': 'Per Kg (Output)',
-                    'per-sqft': 'Per Sq.ft',
-                    'per-sqm': 'Per Sq.m',
-                    'per-rm': 'Per Running Meter',
-                    'per-piece': 'Per Piece',
-                    'per-hour': 'Per Hour',
-                    'lumpsum': 'Lumpsum'
-                };
-                return labels[method] || method;
+                return getMethodLabel(method);
             }
         }
         
@@ -2848,7 +2898,6 @@
                 const boms = this.dataStore.get('boms') || {};
                 const productBom = boms[this.currentProductId];
                 
-                // Use saved BoM cost if available, otherwise fall back to target price
                 let stage1, costSource;
                 if (productBom && productBom.stage1Cost && productBom.stage1Cost > 0) {
                     stage1 = productBom.stage1Cost;
@@ -2858,21 +2907,11 @@
                     costSource = 'Target (no BoM saved)';
                 }
                 
-                const moldCost = this.calculator.toPaise(100); // Placeholder
-                const stage2 = stage1 + moldCost;
-                const designCost = this.calculator.toPaise(150); // Placeholder
-                const stage3 = stage2 + designCost;
-                const transportCost = Math.round(stage3 * (overheadSettings.transportValue || 3) / 100);
-                const stage4 = stage3 + transportCost;
-                const factoryOH = Math.round(stage4 * (overheadSettings.factoryOH || 12) / 100);
-                const adminOH = Math.round(stage4 * (overheadSettings.adminOH || 8) / 100);
-                const rdOH = Math.round(stage4 * (overheadSettings.rdOH || 2) / 100);
-                const qualityBuf = Math.round(stage4 * (overheadSettings.qualityBuf || 2) / 100);
-                const stage5 = stage4 + factoryOH + adminOH + rdOH + qualityBuf;
-                const profitMargin = Math.round(stage5 * (overheadSettings.profitMargin || 20) / 100);
-                const stage6 = stage5 + profitMargin;
-                const gst = Math.round(stage6 * (overheadSettings.gstRate || 18) / 100);
-                const finalPrice = stage6 + gst;
+                const moldCost = this.calculator.toPaise(100);
+                const designCost = this.calculator.toPaise(150);
+                const stages = this.calculator.calculateFromStage1(stage1, overheadSettings, moldCost, designCost);
+                const { stage2, stage3, stage4, stage5, stage6, finalPrice,
+                        transportCost, factoryOH, adminOH, rdOH, qualityBuf, profitMargin, gst } = stages;
                 
                 const container = document.getElementById('costingTableContainer');
                 container.innerHTML = `
@@ -3403,32 +3442,12 @@
                 `;
             }
             
-            // Helper: Calculate process row cost based on method
             calculatorRowProcess(row, stage) {
-                if (!row.method || !row.rate) return 0;
-                
-                let param = row.param || 0;
-                // For Flow B chain, use stage weights if applicable
-                if (stage) {
-                    if (row.method === 'per-kg-input') param = stage.inputWeight || param;
-                    if (row.method === 'per-kg-output') param = stage.outputWeight || param;
-                }
-                
-                return this.calculator.calculateProcessCost(row.method, row.rate, param, row.minCharge || 0);
+                return this.calculator.calculateRowProcess(row, stage);
             }
             
             getMethodLabel(method) {
-                const labels = {
-                    'per-kg-input': 'Per Kg-In',
-                    'per-kg-output': 'Per Kg-Out',
-                    'per-sqft': 'Per Sqft',
-                    'per-sqm': 'Per Sqm',
-                    'per-rm': 'Per RM',
-                    'per-piece': 'Per Pc',
-                    'per-hour': 'Per Hr',
-                    'lumpsum': 'Lumpsum'
-                };
-                return labels[method] || method;
+                return getMethodLabel(method, true);
             }
             
             // ROW OPERATIONS
@@ -3947,37 +3966,21 @@
                 openModal('modalMold');
             });
             
+            // Shared field definitions for amortization items (Mold / Design)
+            const amortizationFields = (prefix) => [
+                { field: 'name', inputId: `input${prefix}Name`, required: true },
+                { field: 'totalCost', inputId: `input${prefix}Cost`, required: true, parse: v => parseFloat(v) },
+                { field: 'lifeUnits', inputId: `input${prefix}Life`, required: true, parse: v => parseInt(v) },
+                { field: 'unitsMade', inputId: `input${prefix}UnitsMade`, parse: v => parseInt(v) || 0, default: '0' }
+            ];
+            
             // Save Mold button
             document.getElementById('btnSaveMold').addEventListener('click', () => {
-                const name = document.getElementById('inputMoldName').value;
-                const totalCost = parseFloat(document.getElementById('inputMoldCost').value);
-                const lifeUnits = parseInt(document.getElementById('inputMoldLife').value);
-                const unitsMade = parseInt(document.getElementById('inputMoldUnitsMade').value) || 0;
-                
-                if (!name || !totalCost || !lifeUnits) {
-                    showToast('Please fill all required fields', 'error');
-                    return;
-                }
-                
-                const molds = dataStore.get('masterMolds') || [];
-                molds.push({
-                    id: 'm' + Date.now(),
-                    name,
-                    totalCost,
-                    lifeUnits,
-                    unitsMade
+                saveMasterItem('masterMolds', 'm', amortizationFields('Mold'), {
+                    modalId: 'modalMold',
+                    itemLabel: 'Mold',
+                    onSave: () => rateCardRenderer.renderMoldTab()
                 });
-                
-                dataStore.set('masterMolds', molds);
-                rateCardRenderer.renderMoldTab();
-                closeModal('modalMold');
-                showToast('Mold added successfully!', 'success');
-                
-                // Clear form
-                document.getElementById('inputMoldName').value = '';
-                document.getElementById('inputMoldCost').value = '';
-                document.getElementById('inputMoldLife').value = '';
-                document.getElementById('inputMoldUnitsMade').value = '0';
             });
             
             // Add Design button
@@ -3987,35 +3990,11 @@
             
             // Save Design button
             document.getElementById('btnSaveDesign').addEventListener('click', () => {
-                const name = document.getElementById('inputDesignName').value;
-                const totalCost = parseFloat(document.getElementById('inputDesignCost').value);
-                const lifeUnits = parseInt(document.getElementById('inputDesignLife').value);
-                const unitsMade = parseInt(document.getElementById('inputDesignUnitsMade').value) || 0;
-                
-                if (!name || !totalCost || !lifeUnits) {
-                    showToast('Please fill all required fields', 'error');
-                    return;
-                }
-                
-                const designs = dataStore.get('masterDesign') || [];
-                designs.push({
-                    id: 'd' + Date.now(),
-                    name,
-                    totalCost,
-                    lifeUnits,
-                    unitsMade
+                saveMasterItem('masterDesign', 'd', amortizationFields('Design'), {
+                    modalId: 'modalDesign',
+                    itemLabel: 'Design cost',
+                    onSave: () => rateCardRenderer.renderDesignTab()
                 });
-                
-                dataStore.set('masterDesign', designs);
-                rateCardRenderer.renderDesignTab();
-                closeModal('modalDesign');
-                showToast('Design cost added successfully!', 'success');
-                
-                // Clear form
-                document.getElementById('inputDesignName').value = '';
-                document.getElementById('inputDesignCost').value = '';
-                document.getElementById('inputDesignLife').value = '';
-                document.getElementById('inputDesignUnitsMade').value = '0';
             });
             
             // Save Rate Card button
@@ -4169,110 +4148,70 @@
             }
         }
         
-        function editRM(id) {
-            // TODO: Implement edit functionality
+        function editMasterItem() {
             showToast('Edit functionality coming soon!', 'info');
+        }
+        
+        function editRM(id) {
+            editMasterItem();
         }
         
         function updateRMField(id, field, value) {
-            const materials = dataStore.get('masterRM') || [];
-            const rm = materials.find(m => m.id === id);
-            if (rm) {
-                rm[field] = value;
-                dataStore.set('masterRM', materials);
-                // Log audit
-                const log = dataStore.get('rateLog') || [];
-                log.push({ date: new Date().toISOString(), item: rm.material, field, value });
-                dataStore.set('rateLog', log);
-                showToast(`${rm.material} updated`, 'success');
-            }
+            const items = dataStore.get('masterRM') || [];
+            const rm = items.find(m => m.id === id);
+            updateMasterField('masterRM', id, field, value, {
+                auditLabel: rm ? rm.material : id,
+                displayName: rm ? rm.material : id
+            });
         }
         
         function updateProcessField(id, field, value) {
-            const processes = dataStore.get('masterProcess') || [];
-            const proc = processes.find(p => p.id === id);
-            if (proc) {
-                proc[field] = value;
-                dataStore.set('masterProcess', processes);
-                const log = dataStore.get('rateLog') || [];
-                log.push({ date: new Date().toISOString(), item: `${proc.process} - ${proc.vendor}`, field, value });
-                dataStore.set('rateLog', log);
-                showToast(`${proc.process} updated`, 'success');
-            }
+            const items = dataStore.get('masterProcess') || [];
+            const proc = items.find(p => p.id === id);
+            updateMasterField('masterProcess', id, field, value, {
+                auditLabel: proc ? `${proc.process} - ${proc.vendor}` : id,
+                displayName: proc ? proc.process : id
+            });
         }
         
         function updateMoldField(id, field, value) {
-            const molds = dataStore.get('masterMolds') || [];
-            const mold = molds.find(m => m.id === id);
-            if (mold) {
-                mold[field] = value;
-                dataStore.set('masterMolds', molds);
-                rateCardRenderer.renderMoldTab();
-                showToast(`${mold.name} updated`, 'success');
-            }
+            updateMasterField('masterMolds', id, field, value, {
+                onUpdate: () => rateCardRenderer.renderMoldTab()
+            });
         }
         
         function updateDesignField(id, field, value) {
-            const designs = dataStore.get('masterDesign') || [];
-            const design = designs.find(d => d.id === id);
-            if (design) {
-                design[field] = value;
-                dataStore.set('masterDesign', designs);
-                rateCardRenderer.renderDesignTab();
-                showToast(`${design.name} updated`, 'success');
-            }
+            updateMasterField('masterDesign', id, field, value, {
+                onUpdate: () => rateCardRenderer.renderDesignTab()
+            });
         }
         
         function deleteRM(id) {
-            if (confirm('Are you sure you want to delete this raw material?')) {
-                const materials = dataStore.get('masterRM') || [];
-                const filtered = materials.filter(rm => rm.id !== id);
-                dataStore.set('masterRM', filtered);
-                rateCardRenderer.renderRMTab();
-                showToast('Raw material deleted', 'success');
-            }
+            deleteMasterItem('masterRM', id, { itemLabel: 'raw material', onDelete: () => rateCardRenderer.renderRMTab() });
         }
         
         function editProcess(id) {
-            showToast('Edit functionality coming soon!', 'info');
+            editMasterItem();
         }
         
         function deleteProcess(id) {
-            if (confirm('Are you sure you want to delete this process?')) {
-                const processes = dataStore.get('masterProcess') || [];
-                const filtered = processes.filter(p => p.id !== id);
-                dataStore.set('masterProcess', filtered);
-                rateCardRenderer.renderProcessTab();
-                showToast('Process deleted', 'success');
-            }
+            deleteMasterItem('masterProcess', id, { itemLabel: 'process', onDelete: () => rateCardRenderer.renderProcessTab() });
         }
         
         function editMold(id) {
-            showToast('Edit functionality coming soon!', 'info');
+            editMasterItem();
         }
         
         function deleteMold(id) {
-            if (confirm('Are you sure you want to delete this mold?')) {
-                const molds = dataStore.get('masterMolds') || [];
-                const filtered = molds.filter(m => m.id !== id);
-                dataStore.set('masterMolds', filtered);
-                rateCardRenderer.renderMoldTab();
-                showToast('Mold deleted', 'success');
-            }
+            deleteMasterItem('masterMolds', id, { itemLabel: 'mold', onDelete: () => rateCardRenderer.renderMoldTab() });
         }
         
         function editDesign(id) {
-            showToast('Edit functionality coming soon!', 'info');
+            editMasterItem();
         }
         
         function deleteDesign(id) {
-            if (confirm('Are you sure you want to delete this design cost?')) {
-                const designs = dataStore.get('masterDesign') || [];
-                const filtered = designs.filter(d => d.id !== id);
-                dataStore.set('masterDesign', filtered);
-                rateCardRenderer.renderDesignTab();
-                showToast('Design cost deleted', 'success');
-            }
+            deleteMasterItem('masterDesign', id, { itemLabel: 'design cost', onDelete: () => rateCardRenderer.renderDesignTab() });
         }
         
         // ============================================
