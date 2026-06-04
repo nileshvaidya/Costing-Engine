@@ -66,23 +66,32 @@ async def get_status_checks() -> List[StatusCheck]:
     
     return status_checks
 
-# Include the router in the main app
-app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger: logging.Logger = logging.getLogger(__name__)
+
+# Include the router in the main app
+app.include_router(api_router)
+
+_raw_origins = os.environ.get('CORS_ORIGINS', '')
+_allow_origins = [o.strip() for o in _raw_origins.split(',') if o.strip()] if _raw_origins else []
+
+if not _allow_origins:
+    logger.warning(
+        "CORS_ORIGINS is not set — CORS will block all cross-origin requests. "
+        "Set CORS_ORIGINS to a comma-separated list of allowed origins."
+    )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=_allow_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("shutdown")
 async def shutdown_db_client() -> None:
