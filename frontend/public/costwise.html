@@ -3654,25 +3654,30 @@
         // ============================================
         
         async function initialize() {
-            // Initialize authentication
-            await authManager.initialize();
-            
-            // Check first launch and load demo data
-            if (dataStore.checkFirstLaunch()) {
-                dataStore.initializeDemo();
+            try {
+                // Initialize authentication
+                await authManager.initialize();
+                
+                // Check first launch and load demo data
+                if (dataStore.checkFirstLaunch()) {
+                    dataStore.initializeDemo();
+                }
+                
+                // Render dashboard
+                dashboardRenderer.render();
+                
+                // Initialize costing product selector
+                costingRenderer.renderProductSelector();
+                
+                // Initialize Lucide icons
+                lucide.createIcons();
+                
+                // Setup event listeners
+                setupEventListeners();
+            } catch (error) {
+                console.error('Application initialization failed:', error);
+                showToast('Application failed to initialize. Please refresh the page.', 'error');
             }
-            
-            // Render dashboard
-            dashboardRenderer.render();
-            
-            // Initialize costing product selector
-            costingRenderer.renderProductSelector();
-            
-            // Initialize Lucide icons
-            lucide.createIcons();
-            
-            // Setup event listeners
-            setupEventListeners();
         }
         
         // ============================================
@@ -4075,6 +4080,86 @@
                 showToast('Data exported successfully!', 'success');
             });
             
+            // Import JSON button
+            document.getElementById('btnImportJSON').addEventListener('click', () => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const importedData = JSON.parse(event.target.result);
+                            
+                            if (!importedData || typeof importedData !== 'object') {
+                                showToast('Invalid backup file format', 'error');
+                                return;
+                            }
+                            
+                            if (!confirm('This will overwrite your current data. Continue?')) {
+                                return;
+                            }
+                            
+                            const keys = ['settings', 'masterRM', 'masterProcess', 'masterOverhead',
+                                          'masterMolds', 'masterDesign', 'products', 'boms', 'costings', 'challans'];
+                            let imported = 0;
+                            for (const key of keys) {
+                                if (importedData[key] !== undefined) {
+                                    dataStore.set(key, importedData[key]);
+                                    imported++;
+                                }
+                            }
+                            
+                            if (imported === 0) {
+                                showToast('No recognized data found in file', 'warning');
+                                return;
+                            }
+                            
+                            dashboardRenderer.render();
+                            costingRenderer.renderProductSelector();
+                            bomRenderer.renderProductSelector();
+                            showToast(`Data imported successfully (${imported} sections restored)`, 'success');
+                        } catch (err) {
+                            console.error('Import failed:', err);
+                            showToast('Import failed: invalid JSON file', 'error');
+                        }
+                    };
+                    reader.onerror = () => {
+                        showToast('Failed to read file', 'error');
+                    };
+                    reader.readAsText(file);
+                });
+                input.click();
+            });
+            
+            // Export CSV button
+            document.getElementById('btnExportCSV').addEventListener('click', () => {
+                const productName = document.getElementById('costingProductName').textContent;
+                if (!productName || productName === 'Product Costing') {
+                    showToast('Please select a product first', 'warning');
+                    return;
+                }
+                showToast('CSV export coming soon!', 'info');
+            });
+            
+            // Print Costing button
+            document.getElementById('btnPrintCosting').addEventListener('click', () => {
+                const productName = document.getElementById('costingProductName').textContent;
+                if (!productName || productName === 'Product Costing') {
+                    showToast('Please select a product first', 'warning');
+                    return;
+                }
+                window.print();
+            });
+            
+            // View History button
+            document.getElementById('btnViewHistory').addEventListener('click', () => {
+                showToast('Version history coming soon!', 'info');
+            });
+            
             // Download App as standalone HTML
             document.getElementById('btnDownloadApp').addEventListener('click', async () => {
                 try {
@@ -4082,6 +4167,9 @@
                     
                     // Fetch the current HTML file
                     const response = await fetch(window.location.href);
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch page: ${response.status} ${response.statusText}`);
+                    }
                     const html = await response.text();
                     
                     const blob = new Blob([html], { type: 'text/html' });
@@ -4138,7 +4226,10 @@
             
             const products = dataStore.get('products') || [];
             const product = products.find(p => p.id === productId);
-            if (!product) return;
+            if (!product) {
+                showToast('Product not found', 'error');
+                return;
+            }
             
             // Populate modal with product data
             document.getElementById('modalProductTitle').textContent = 'Edit Product';
@@ -4177,50 +4268,57 @@
         function updateRMField(id, field, value) {
             const materials = dataStore.get('masterRM') || [];
             const rm = materials.find(m => m.id === id);
-            if (rm) {
-                rm[field] = value;
-                dataStore.set('masterRM', materials);
-                // Log audit
-                const log = dataStore.get('rateLog') || [];
-                log.push({ date: new Date().toISOString(), item: rm.material, field, value });
-                dataStore.set('rateLog', log);
-                showToast(`${rm.material} updated`, 'success');
+            if (!rm) {
+                showToast('Raw material not found', 'error');
+                return;
             }
+            rm[field] = value;
+            dataStore.set('masterRM', materials);
+            const log = dataStore.get('rateLog') || [];
+            log.push({ date: new Date().toISOString(), item: rm.material, field, value });
+            dataStore.set('rateLog', log);
+            showToast(`${rm.material} updated`, 'success');
         }
         
         function updateProcessField(id, field, value) {
             const processes = dataStore.get('masterProcess') || [];
             const proc = processes.find(p => p.id === id);
-            if (proc) {
-                proc[field] = value;
-                dataStore.set('masterProcess', processes);
-                const log = dataStore.get('rateLog') || [];
-                log.push({ date: new Date().toISOString(), item: `${proc.process} - ${proc.vendor}`, field, value });
-                dataStore.set('rateLog', log);
-                showToast(`${proc.process} updated`, 'success');
+            if (!proc) {
+                showToast('Process not found', 'error');
+                return;
             }
+            proc[field] = value;
+            dataStore.set('masterProcess', processes);
+            const log = dataStore.get('rateLog') || [];
+            log.push({ date: new Date().toISOString(), item: `${proc.process} - ${proc.vendor}`, field, value });
+            dataStore.set('rateLog', log);
+            showToast(`${proc.process} updated`, 'success');
         }
         
         function updateMoldField(id, field, value) {
             const molds = dataStore.get('masterMolds') || [];
             const mold = molds.find(m => m.id === id);
-            if (mold) {
-                mold[field] = value;
-                dataStore.set('masterMolds', molds);
-                rateCardRenderer.renderMoldTab();
-                showToast(`${mold.name} updated`, 'success');
+            if (!mold) {
+                showToast('Mold not found', 'error');
+                return;
             }
+            mold[field] = value;
+            dataStore.set('masterMolds', molds);
+            rateCardRenderer.renderMoldTab();
+            showToast(`${mold.name} updated`, 'success');
         }
         
         function updateDesignField(id, field, value) {
             const designs = dataStore.get('masterDesign') || [];
             const design = designs.find(d => d.id === id);
-            if (design) {
-                design[field] = value;
-                dataStore.set('masterDesign', designs);
-                rateCardRenderer.renderDesignTab();
-                showToast(`${design.name} updated`, 'success');
+            if (!design) {
+                showToast('Design cost not found', 'error');
+                return;
             }
+            design[field] = value;
+            dataStore.set('masterDesign', designs);
+            rateCardRenderer.renderDesignTab();
+            showToast(`${design.name} updated`, 'success');
         }
         
         function deleteRM(id) {
